@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生存拍卖 · iPhone 像素样稿</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="stage">
+  <aside id="controls" aria-label="样稿控制台">
+    <h1>生存拍卖</h1>
+    <div class="note">iPhone 竖屏 393×852 高保真样稿。美术全部原创，在代码里逐像素画成。</div>
+
+    <h2>世界观皮肤（选一套）</h2>
+    <div class="seg">
+      <button data-skin="tide">A 潮汐邮站</button>
+      <button data-skin="snow">B 雪落山谷</button>
+    </div>
+
+    <h2>显示</h2>
+    <label><input type="checkbox" id="rm"> 减少动态效果</label>
+    <div class="note" id="sysrm"></div>
+    <label><input type="checkbox" id="gd"> 安全区与分区示意线</label>
+    <label><input type="checkbox" id="bg"> 大字号（模拟动态字体）</label>
+
+    <h2>直达画面</h2>
+    <div class="jump">
+      <button data-jump="home">首页</button>
+      <button data-jump="day">每日·出价</button>
+      <button data-jump="keypad">出价键盘</button>
+      <button data-jump="reveal">揭晓·挑包</button>
+      <button data-jump="market">集市</button>
+      <button data-jump="night">夜里结算</button>
+      <button data-jump="out">出局三入口</button>
+      <button data-jump="final">终局</button>
+      <button data-jump="weather">天气牌详情</button>
+      <button data-jump="tutorial">规则教学</button>
+    </div>
+
+    <h2>其他</h2>
+    <div><a href="gallery.html">图标总览（含灰阶检查）</a></div>
+    <div class="note" style="margin-top:8px">从首页点「继续」可一路点到夜结：出价（步进器或点数字弹键盘）→ 揭晓逐拍动画（可跳过）→ 挑包 → 集市 → 夜结逐拍动画 → 出局 → 终局。</div>
+    <div class="note" style="margin-top:8px">标题与大号日数用 Fusion Pixel Font 12px（OFL 1.1，见 <a href="fonts/OFL.txt">fonts/OFL.txt</a>），其余用系统字体。</div>
+  </aside>
+
+  <div id="root" class="skin-tide show-guides">
+    <div id="phone">
+      <div class="island"></div>
+      <div id="screen" class="screen"></div>
+      <div class="guides" aria-hidden="true">
+        <i style="top:59px"></i><b style="top:61px">安全区 y59</b>
+        <i style="top:123px;border-color:rgba(0,140,255,.45)"></i><b style="top:125px;color:#06c">内容 y123</b>
+        <i style="top:690px;border-color:rgba(0,140,255,.45)"></i><b style="top:676px;color:#06c">操作 y690</b>
+        <i style="top:818px"></i><b style="top:804px">安全区 y818</b>
+        <span class="side" style="left:16px"></span><span class="side" style="left:377px"></span>
+      </div>
+      <div class="homebar"></div>
+    </div>
+  </div>
+</div>
+<script src="js/pixel.js"></script>
+<script src="js/skin-tide.js"></script>
+<script src="js/skin-snow.js"></script>
+<script src="js/art.js"></script>
+<script src="js/content.js"></script>
+<script src="js/game.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

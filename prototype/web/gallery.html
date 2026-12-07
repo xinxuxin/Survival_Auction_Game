@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生存拍卖 · 图标总览</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  body { background: #2b2e35; color: #eee; padding: 20px; }
+  h1 { font-family: var(--pixel); font-size: 24px; -webkit-font-smoothing: none; margin: 0 0 8px; }
+  .bar { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; font-size: 14px; }
+  .bar button { background: #343843; color: #eee; border: 2px solid #4a4f5c; padding: 6px 10px; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #f0d48a; color: #222; }
+  .grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .cell { background: #efe7d6; color: #222; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; min-width: 90px; }
+  .cell code { font-size: 11px; color: #666; }
+  .gray img.px { filter: grayscale(1); }
+  .pal { display: flex; flex-wrap: wrap; gap: 2px; margin: 10px 0 18px; }
+  .pal span { width: 46px; height: 34px; font: 10px/1 monospace; display: flex; align-items: flex-end; padding: 2px; color: #fff; text-shadow: 0 0 2px #000; }
+  a { color: #f0d48a; }
+</style>
+</head>
+<body>
+<h1>图标总览</h1>
+<div class="bar">
+  <span>皮肤：</span><button data-skin="tide">A 潮汐邮站</button><button data-skin="snow">B 雪落山谷</button>
+  <span>倍率：</span><button data-scale="1">1×</button><button data-scale="2">2×</button><button data-scale="3">3×</button>
+  <label><input type="checkbox" id="gray"> 灰阶检查（三类物资要靠剪影分得开）</label>
+  <a href="index.html">← 回样稿</a>
+</div>
+<div id="pal" class="pal"></div>
+<div id="grid" class="grid"></div>
+<script src="js/pixel.js"></script>
+<script src="js/skin-tide.js"></script>
+<script src="js/skin-snow.js"></script>
+<script src="js/art.js"></script>
+<script>
+(function () {
+  var st = { skin: 'tide', scale: 2 };
+  function draw() {
+    var SA = window.SA, skin = SA.skins[st.skin];
+    document.getElementById('pal').innerHTML = Object.keys(skin.palette).map(function (k) {
+      return '<span style="background:' + skin.palette[k] + '">' + k + '<br>' + skin.palette[k] + '</span>';
+    }).join('');
+    document.getElementById('grid').innerHTML = SA.art.list(st.skin).map(function (id) {
+      var m = SA.art.meta(st.skin, id);
+      return '<div class="cell">' + SA.art.img(st.skin, id, st.scale * m.pt) + '<b>' + m.label + '</b><code>' + id + '</code></div>';
+    }).join('');
+    document.querySelectorAll('[data-skin]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.skin === st.skin); });
+    document.querySelectorAll('[data-scale]').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.scale === st.scale); });
+  }
+  document.querySelector('.bar').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.skin) st.skin = b.dataset.skin;
+    if (b.dataset.scale) st.scale = +b.dataset.scale;
+    draw();
+  });
+  document.getElementById('gray').addEventListener('change', function (e) { document.body.classList.toggle('gray', e.target.checked); });
+  draw();
+})();
+</script>
+</body>
+</html>
