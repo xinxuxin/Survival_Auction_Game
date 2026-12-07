@@ -38,6 +38,7 @@ A game always ends by day 28 (see "结束上界" in the rules document).
 | `Tests/` | Swift Testing suites (`import Testing`; XCTest is not part of the Command Line Tools). |
 | `design/` | Rules, Python reference simulator, parity data and `baseline-v2.json`. |
 | `legacy/` | The original 2023 Python/Tkinter game, kept for reference. |
+| `prototype/web/` | Static pixel-art web mock of the iPhone screens (two original world skins, icon PNG export for iOS). Open `index.html`; see its README (Chinese). |
 
 Every input goes through one entry point: `Engine.apply(_:to:)` takes a `Command`
 (game ID, expected event count, actor, action) and returns the new state plus ordered

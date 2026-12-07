@@ -1,0 +1,16 @@
+{
+  "name": "survival-auction-web-mock",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Static pixel-art UI mock for the iPhone version. Dev tools only; the mock itself needs no build.",
+  "type": "module",
+  "scripts": {
+    "export-icons": "node tools/export-icons.mjs",
+    "screenshots": "node tools/screenshots.mjs",
+    "check": "node tools/check.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0",
+    "playwright": "1.57.0"
+  }
+}
