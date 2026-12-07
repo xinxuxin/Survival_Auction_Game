@@ -32,7 +32,7 @@ function compare(expected, actual, path, report) {
   } else report(path, expected, actual);
 }
 
-async function checkTraces(file, gamesPerStrategy) {
+async function checkTraces(file, gamesPerStrategy, seedStart = 510000n) {
   const counts = new Map(strategies.map(s => [s, { seeds: new Set(), days: 0, gamesWithDiffs: 0, diffs: 0 }]));
   let printed = 0;
   for await (const line of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) {
@@ -40,7 +40,7 @@ async function checkTraces(file, gamesPerStrategy) {
     const { strategy, seed } = expected;
     const count = counts.get(strategy);
     assert(count, `Unexpected strategy ${strategy}`);
-    assert(seed >= 510000n && seed < 510000n + BigInt(gamesPerStrategy), `Unexpected seed ${seed}`);
+    assert(seed >= seedStart && seed < seedStart + BigInt(gamesPerStrategy), `Unexpected seed ${seed}`);
     assert(!count.seeds.has(seed), `Duplicate ${strategy} seed ${seed}`);
     count.seeds.add(seed);
     count.days += expected.days.length;
@@ -208,9 +208,11 @@ function checkPublicBoundary() {
 }
 
 const args = process.argv.slice(2);
-assert(args.length === 0 || (args.length === 2 && args[0] === '--full'),
-  'Usage: node engine-parity.mjs [--full /path/to/swift-survivor.jsonl]');
-await checkTraces(args.length ? args[1] : fixtures('survivor-sample'), args.length ? 500 : 8);
+assert(args.length === 0 || ((args.length === 2 || args.length === 4) && args[0] === '--full'
+  && (args.length === 2 || args[2] === '--seed-start')),
+  'Usage: node engine-parity.mjs [--full /path/to/swift-survivor.jsonl [--seed-start S]]  (500 games per strategy, seeds S..S+499, default S=510000)');
+await checkTraces(args.length ? args[1] : fixtures('survivor-sample'), args.length ? 500 : 8,
+  args.length === 4 ? BigInt(args[3]) : 510000n);
 if (!process.exitCode) {
   checkGoldenGames();
   checkPublicBoundary();
