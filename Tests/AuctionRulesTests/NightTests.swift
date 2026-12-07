@@ -21,7 +21,11 @@ import Testing
         let report = try #require(nightReport(events, seat: seat))
         let expected = (0..<3).map { min(2, 2 + lot.units[$0] - need[$0]) }
         #expect(report.stockAfter == expected)
-        #expect(report.discarded == (0..<3).map { max(0, 2 + lot.units[$0] - need[$0] - 2) }.reduce(0, +))
+        let expectedDiscard: Int = (0..<3).map { (kind: Int) -> Int in
+            let held: Int = 2 + lot.units[kind] - need[kind]
+            return max(0, held - 2)
+        }.reduce(0, +)
+        #expect(report.discarded == expectedDiscard)
         #expect(state.players[seat].stock.allSatisfy { $0 <= 2 })
     }
 

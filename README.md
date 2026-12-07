@@ -50,7 +50,7 @@ Requires Swift 6 (Xcode 16+ or the Command Line Tools).
 
 ```sh
 swift build
-swift test
+scripts/test.sh          # swift test; also works with only the Command Line Tools
 swift run -c release AuctionSim                       # 10,000 games x 6 strategies, official seating
 swift run -c release AuctionSim --seating fixed4      # Python reference semantics, comparison only
 swift run -c release AuctionSim --games 2000 --seed-start 1 --strategy adaptive --strategy b3 --jobs 8 --json
