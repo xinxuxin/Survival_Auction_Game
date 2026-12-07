@@ -22,6 +22,20 @@ Swift: `AuctionSim --seating fixed4 --games 10000 --seed-start 510000`. Python: 
 sampling noise at 10,000 games. Limits: quantiles ≤ 1 day, rates ≤ 1.5 pp, duel median ≤ 1 day.
 Produced by `python3 -B design/reference/compare_parity.py swift.json noise-dir`.
 
+The script first checks that the Swift report describes the same experiment as the Python
+baseline: seating `fixed4`, config `52_holdout`, first seed 510000, 10,000 games for each of
+the six strategies. Any mismatch is an error (exit 2) before a single metric is compared;
+for example the survivor-seating baseline is refused:
+
+```
+$ python3 -B design/reference/compare_parity.py design/baseline-v2.json
+error: design/baseline-v2.json: seating is 'survivors', parity needs 'fixed4' (Python seat-order semantics)
+```
+
+`python3 -B design/reference/compare_parity.py --self-test` checks this validation
+(baseline-v2.json rejected; a fixed4 header accepted; configID, first seed, game count and
+missing-strategy mismatches each rejected).
+
 | strategy | metric | Python | Swift | diff | limit | Python vs Python (other seeds) |
 |---|---|---|---|---|---|---|
 | adaptive | days P10 | 10 | 10 | +0 | ok | +0 |
@@ -93,7 +107,8 @@ Produced by `python3 -B design/reference/compare_parity.py swift.json noise-dir`
 
 checks=66 fails=0
 
-A second Swift run on seeds 610000–619999 also passes all 66 checks.
+A second Swift run on seeds 610000–619999 also passes all 66 checks
+(`compare_parity.py --other-seeds swift-610000.json`: the flag relaxes only the first-seed check).
 
 The b8 duel median (Python 8, Swift 7) sits on a flat part of the distribution: share of
 duels lasting ≤ 7 days is 49.4% in Python and 50.4% in Swift; the cumulative distributions
