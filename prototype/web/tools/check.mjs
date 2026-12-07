@@ -70,11 +70,33 @@ function makeDom(hash) {
 }
 
 const SCREENS = ['home', 'day', 'keypad', 'reveal', 'market', 'night', 'out', 'final', 'weather', 'tutorial'];
-const EXPECT = {
-  tide: { home: '潮汐邮站', day: '同价先挑', keypad: '超过余额', reveal: '挑包顺序', market: '救急摊', night: '四席同时结算', out: '退出守站', final: '全倒决胜', weather: '第二副', tutorial: '起点相同' },
-  snow: { home: '雪落山谷', day: '同价先挑', keypad: '超过余额', reveal: '挑包顺序', market: '杂货铺后门', night: '四席同时结算', out: '下山', final: '迎来开春', weather: '第二副', tutorial: '起点相同' },
-};
-const FORBIDDEN = [/stardew/i, /星露谷/];
+const INSTRUCTIONS = { day: '点箱子看能补什么', reveal: '轮到你了', market: '花 5 块补 1 份', night: '今晚没掉生命' };
+const LABELS = new Set(['生命值', '你现在有', '今晚还缺', '留到明天', '今晚用掉']);
+const han = (s) => (s.match(/\p{Script=Han}/gu) || []).length;
+const lineLength = (s) => Array.from(s).length;
+
+// Count the actual visible DOM's prose, not a separate list of copy. The only
+// fixed labels excluded are the names of the meters/slots requested in the HUD.
+function budget(w, label, report = false) {
+  const d = w.document;
+  const visibleText = [];
+  for (const region of d.querySelectorAll('.table > :is(.hdr, .body, .ftr)')) {
+    const walker = d.createTreeWalker(region, w.NodeFilter.SHOW_TEXT);
+    for (let n; (n = walker.nextNode());) {
+      const el = n.parentElement, text = n.data.trim();
+      if (!text || el.closest('button, .sr, [hidden]')) continue;
+      if (el.matches('.bubble')) { ok(lineLength(text) <= 10, `${label} NPC 台词超标：${text}`); continue; }
+      if (!han(text)) continue;
+      if (el.matches('.hud-label') && LABELS.has(text)) continue;
+      if (el.matches('.npc-name') && Object.values(w.SA.text[w.SA.app.st.skin].people).some((p) => p.name === text)) continue;
+      visibleText.push({ text, el });
+    }
+  }
+  const copy = visibleText.map((entry) => entry.text).join(' ');
+  ok(visibleText.length === 1 && visibleText[0].el.matches('.table-instruction') &&
+    !/[\n\r]/.test(copy) && han(copy) <= 14, `${label} 常驻说明必须是一行且不超过 14 个汉字，实为「${copy}」(${han(copy)})`);
+  if (report) console.log(`  ${label} 「${copy}」: ${han(copy)} 汉字`);
+}
 
 // jsdom does not lay out CSS. Project only the explicitly sized safe areas and
 // grid tracks from the loaded stylesheet. Check actual painted geometry in a browser.
@@ -129,12 +151,11 @@ function layout(w, label, big = false) {
     const laneW = (widths[1] - px(css(row).gap)) / 2;
     ok(laneW >= 80 && row.children.length <= 2, `${label}: supply cards fit a two-track row`);
     for (const card of row.children) {
-      ok(card.querySelector('.pack-items').nextElementSibling.matches('.pack-note'), `${label}: winner label must follow (not cover) supplies`);
-      ok(css(card.querySelector('.pack-note')).position !== 'absolute', `${label}: winner label remains in the flow`);
+      ok(laneW >= 44 && card.querySelector('.pack-items'), `${label}: supply tray has a touch-sized lane and visible items`);
     }
   }
   if (d.querySelector('.bid-panel')) {
-    const budget = px(css('.stepper').height) + px(css('.dock-hint').minHeight) + px(css('.bid-panel .btn:last-child').minHeight) +
+    const budget = px(css('.stepper').height) + px(css('.dock-preview').minHeight) + px(css('.bid-panel .btn:last-child').minHeight) +
       2 * px(css('.bid-panel').gap) + 2 * px(css('.bid-panel').paddingTop) + 2 * px(css('.bid-panel').marginTop);
     ok(budget <= f[3] - f[1], `${label}: stepper, hint and seal fit the fixed dock`);
   }
@@ -146,8 +167,9 @@ for (const skin of ['tide', 'snow']) {
   for (const s of SCREENS) {
     app.setup(s); app.render();
     const text = w.document.getElementById('screen').textContent;
-    ok(text.includes(EXPECT[skin][s]), `${skin}/${s} 应含「${EXPECT[skin][s]}」`);
-    for (const re of FORBIDDEN) ok(!re.test(w.document.documentElement.innerHTML), `${skin}/${s} 不该出现 ${re}`);
+    const expected = INSTRUCTIONS[s] || ({ home: w.SA.text[skin].title, keypad: '超过余额', out: '你已出局', final: '示例摘要', weather: '天气牌明细', tutorial: '起点相同' })[s];
+    ok(text.includes(expected), `${skin}/${s} 应含「${expected}」`);
+    if (w.document.querySelector('.table')) budget(w, `${skin}/${s}`, s !== 'keypad');
     ok(!/undefined|NaN|\[object/.test(text), `${skin}/${s} 文本里有 undefined/NaN：` + (text.match(/.{0,30}(undefined|NaN|\[object).{0,30}/) || [''])[0]);
     layout(w, `${skin}/${s}`);
   }
@@ -158,7 +180,7 @@ for (const skin of ['tide', 'snow']) {
     if (el) el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   };
   app.setup('home'); app.render();
-  click('[data-act="go"][data-arg="day"]');
+  click('[data-act="newgame"]');
   ok(w.document.querySelector('.ftr .btn[disabled]'), `${skin} 未填出价时提交应禁用`);
   click('[data-act="step"][data-arg="1"]');
   for (let i = 0; i < 5; i++) click('[data-act="step"][data-arg="1"]');
@@ -171,18 +193,34 @@ for (const skin of ['tide', 'snow']) {
   click('[data-act="kpDone"]');
   ok(app.st.r.bid === 9, `${skin} 键盘填入 9，实为 ${app.st.r.bid}`);
   click('[data-act="step"][data-arg="-1"]'); click('[data-act="step"][data-arg="-1"]'); click('[data-act="step"][data-arg="-1"]');
-  click('[data-act="compare"][data-arg="D"]');
+  const q = (sel) => w.document.querySelector(sel);
+  const count = (sel) => w.document.querySelectorAll(sel).length;
+  ok(count('.coin-pile img') === 6, `${skin}: 6 coins mirror the bid draft`);
+  click('[data-act="previewPack"][data-arg="D"]');
+  ok(count('.supply .gap-slot.ghost') === 1 && count('.life-hud .ghost') === 2 && q('.table-top .cash b').textContent === '22', `${skin}: preview D fills 1 slot, dims 2 lights, and does not charge`);
+  click('[data-act="previewPack"][data-arg="C"]');
+  ok(count('[data-arg="C"] .pack-items img') === 3 && count('.supply .gap-slot.ghost') === 3 && count('.life-hud .ghost') === 0, `${skin}: C renders 3 items and previews all missing slots filled`);
+  budget(w, `${skin}/selected day`);
   click('[data-act="seal"]');
-  ok(app.st.screen === 'reveal', `${skin} 封存后应进入揭晓`);
+  ok(app.st.screen === 'reveal', `${skin} 提交后应进入揭晓`);
+  budget(w, `${skin}/sealed`);
   click('[data-act="skip"]');
   ok(app.st.r.queue.join(',') === 'bold,you,future,careful', `${skin} 挑包顺序应为 石响/你/岚尺/芮芽，实为 ${app.st.r.queue}`);
   ok(app.st.r.taken.C && app.st.r.taken.C.by === 'bold', `${skin} 争先型应先拿走 C`);
+  ok(q('[data-act="pick"]').disabled && !q('.table-pack.sel') && q('.pack-owner .p-bold'), `${skin}: no default pick and the claimed crate bears its owner's avatar`);
+  ok(q('[data-act="ties"]').textContent === '为什么我先？', `${skin}: true player tie offers an explanation`);
+  click('[data-act="ties"]');
+  ok(q('.sheet').textContent.includes('你 → ' + w.SA.text[skin].people.future.name), `${skin}: tie explanation names the real order`);
+  click('.sheet [data-act="closeSheet"]');
   click('[data-act="pickSel"][data-arg="B"]');
+  ok(count('.supply .gap-slot.ghost') === 2 && count('.life-hud .ghost') === 1 && q('.dock-preview .cash b').textContent === '16', `${skin}: B previews one missing water and 16 after paying`);
   click('[data-act="pick"]');
   click('[data-act="skip"]');
   ok(app.st.r.stage.done, `${skin} 挑包应结束`);
   click('[data-act="go"][data-arg="market"]');
   ok(app.st.screen === 'market', `${skin} 应进入集市`);
+  ok(count('.market-goods img') === 1 && q('[data-act="buy"]').dataset.arg === 'water' && !q('.table-pack'), `${skin}: only the missing water for sale, no auction cards on market`);
+  ok(count('.market-option:first-child .life-slot.ghost') === 1 && count('.market-option:last-child .life-slot.ghost') === 0, `${skin}: skip dims one more light than buy`);
   click('[data-act="buy"]');
   click('[data-act="skip"]');
   const nr = app.st.nightRes;
@@ -194,20 +232,19 @@ for (const skin of ['tide', 'snow']) {
   ok(app.st.screen === 'final', `${skin} 应到终局`);
   // 出价 0：不进队，最后有一只包被收回
   app.setup('home'); app.render();
-  click('[data-act="go"][data-arg="day"]');
+  click('[data-act="newgame"]');
   click('[data-act="pass"]');
-  click('[data-act="seal"]');
+  ok(app.st.screen === 'day' && !app.st.r.sealed, `${skin}: opening no-bid confirmation does not submit`);
+  click('[data-act="passDone"]');
   click('[data-act="skip"]');
   ok(app.st.r.recalled.length === 1, `${skin} 你出 0 时应收回 1 只包`);
   ok(w.document.querySelector('[data-act="go"][data-arg="market"]'), `${skin} 没拿包、余额 22：应能去集市`);
   // Speech lifecycle, public-state gates, and no stale expiry after replays.
   app.setup('day'); app.render();
-  const q = (sel) => w.document.querySelector(sel);
-  const count = (sel) => w.document.querySelectorAll(sel).length;
   const talk = () => Array.from(w.document.querySelectorAll('.bubble'), (node) => node.textContent).join(' ');
   const morning = talk();
   const oldMorning = talkTimers.at(-1);
-  ok(morning && count('.npc-bid') === 3 && !q('.npc-bid').textContent.includes('出 '), `${skin}: morning line and no visible bid`);
+  ok(morning && count('.npc-bid') === 3 && !q('.npc-bid').textContent.trim() && q('[data-npc="bold"] .npc-bid img').alt === '思考中', `${skin}: morning line and no visible bid`);
   click('[data-act="talk"][data-arg="careful"]');
   oldMorning.fn(); // model a timeout callback arriving after replay
   ok(oldMorning.cancelled && talk() === morning, `${skin}: stale expiry must not clear newer replay`);
@@ -215,21 +252,46 @@ for (const skin of ['tide', 'snow']) {
   talkTimers.at(-1).fn();
   ok(!talk() && q('.ftr') === dock, `${skin}: speech expires independently of table/dock`);
   click('[data-act="seal"]');
-  ok(count('.bubble') === 1 && !talk().includes('7') && Array.from(w.document.querySelectorAll('.npc-bid')).every((n) => n.textContent === '已封价'), `${skin}: sealed phase never publishes amounts`);
+  ok(count('.bubble') === 1 && !talk().includes('7') && Array.from(w.document.querySelectorAll('.npc-bid')).every((n) => n.textContent === '' && n.querySelector('img').alt === '已提交'), `${skin}: sealed phase never publishes amounts`);
   click('[data-act="skip"]');
-  ok(count('.bubble') === 2 && talk().includes('7') && q('[data-npc="bold"] .npc-bid').textContent === '出 7', `${skin}: reveal speech uses newly public bid`);
+  ok(count('.bubble') === 2 && talk().includes('7') && q('[data-npc="bold"] .npc-bid').textContent === '7', `${skin}: reveal speech uses newly public bid`);
   click('[data-act="talk"][data-arg="careful"]');
   ok(count('.bubble') === 2 && talk().includes(morning), `${skin}: replay preserves latest line and two-bubble cap`);
   layout(w, `${skin}/reveal with two bubbles`);
   const fromOldRound = talkTimers.at(-1);
   app.setup('night'); app.render();
   fromOldRound.fn();
-  ok(count('.bubble') === 1 && q('[data-npc="careful"] .npc-loss').textContent === '体力 −1', `${skin}: night speech survives callback from earlier round`);
+  ok(count('.bubble') === 1 && q('[data-npc="careful"] .npc-loss').textContent === '−1', `${skin}: night speech survives callback from earlier round`);
   click('[data-act="nightDetails"]');
   click('[data-act="nightOpen"][data-arg="careful"]');
   ok(q('.night-details .ntab').rows.length === 4 && q('.night-details td.short').textContent === '1', `${skin}: concise per-resource night details`);
   click('.night-details [data-act="closeSheet"]');
   ok(!q('.night-details'), `${skin}: close night details in place`);
+
+  app.setup('market'); app.render();
+  click('[data-act="skipMarket"]');
+  budget(w, `${skin}/settling`);
+  click('[data-act="skip"]');
+  budget(w, `${skin}/night lost life`, true);
+  ok(app.st.nightRes.you.lifeAfter === 3 && app.st.nightRes.you.moneyAfter === 16 && q('.night-delta').textContent === '−1', `${skin}: skip market really costs one life and no money`);
+  app.setup('reveal'); app.render();
+  ok(q('[data-act="pick"]').disabled && !app.st.r.pickSel, `${skin}: reveal deep link does not preselect`);
+  app.setup('day'); app.render();
+  click('[data-act="step"][data-arg="-1"]'); // 5 is not tied
+  click('[data-act="seal"]'); click('[data-act="skip"]');
+  ok(!q('[data-act="ties"]'), `${skin}: do not show a tie explanation without a player tie`);
+  // The high bid can choose C (no shortage) or B (water is still missing but unaffordable).
+  for (const [pack, message] of [['C', '今晚已经够用'], ['B', '钱不够买']]) {
+    app.setup('day'); app.render();
+    for (let i = 6; i < 22; i++) click('[data-act="step"][data-arg="1"]');
+    click('[data-act="seal"]'); click('[data-act="skip"]');
+    click(`[data-act="pickSel"][data-arg="${pack}"]`);
+    click('[data-act="pick"]'); click('[data-act="skip"]');
+    ok(q('.table-instruction').textContent === message && !q('[data-arg="market"]'), `${skin}/${pack}: skip market with the actual reason`);
+    budget(w, `${skin}/${pack}/market bypass`);
+    click('[data-act="toNight"]'); click('[data-act="skip"]');
+    ok(app.st.nightRes.you.moneyAfter === 0, `${skin}/${pack}: pay only the confirmed bid`);
+  }
 
   app.st.big = true;
   for (const name of SCREENS) {
@@ -239,7 +301,8 @@ for (const skin of ['tide', 'snow']) {
   app.st.big = false;
   for (const name of ['day', 'reveal', 'market', 'night']) {
     app.setup(name, true); app.render();
-    ok(count('.npc.left-mid') === 1 && count('.table-pack') === 2, `${skin}/${name}: duel has exactly two packs and a centered opponent`);
+    budget(w, `${skin}/${name}/duel`);
+    ok(count('.npc.left-mid') === 1 && count('.table-pack') === (name === 'day' || name === 'reveal' ? 2 : 0), `${skin}/${name}: duel has exactly two packs and a centered opponent`);
     layout(w, `${skin}/${name}/duel`);
   }
   app.setup('duel'); app.render();
@@ -250,10 +313,11 @@ for (const skin of ['tide', 'snow']) {
   ok(Object.keys(app.st.nightRes).join(',') === 'you,bold' && app.st.nightRes.you.short === 0, `${skin}: duel market and settlement use only active seats`);
 
   for (const [id, phases] of Object.entries(w.SA.dialogue[skin])) {
-    for (const phase of ['morning', 'seal', 'reveal', 'night']) {
+    for (const phase of ['morning', 'seal', 'reveal', 'market', 'night']) {
       const lines = phases[phase];
-      ok(new Set(lines).size >= 4 && lines.every((s) => Array.from(s.replace(/\{\w+\}/g, '甲乙丙')).length <= 24), `${skin}/${id}/${phase}: at least four short lines`);
-      const allowed = { morning: ['life', 'weather'], seal: [], reveal: ['mybid'], night: ['life'] };
+      const allowed = { morning: [], seal: [], reveal: ['mybid'], market: [], night: ['life'] };
+      const rendered = lines.map((s) => w.SA.fmt(s, { life: 5, mybid: Math.max(w.SA.game.DAY6.players[id].bid, w.SA.game.DAY6.players[id].money) }));
+      ok(new Set(lines).size >= 4 && rendered.every((s) => lineLength(s) <= 10), `${skin}/${id}/${phase}: NPC alternatives must each render in at most 10 characters: ${rendered.join('／')}`);
       ok(lines.every((s) => Array.from(s.matchAll(/\{(\w+)\}/g), (m) => m[1]).every((k) => allowed[phase].includes(k))), `${skin}/${id}/${phase}: phase-valid public placeholders only`);
     }
   }

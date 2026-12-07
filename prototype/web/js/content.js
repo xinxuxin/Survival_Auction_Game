@@ -11,11 +11,11 @@
       intro: '你和另外三户守站人每天领站务津贴，用站币密封出价，依次从渡船卸下的补给篓里挑一篓带回。留够水、粮、炭才熬得过夜；值夜灯全熄就得离岛。',
       res: {
         water: { s: '水', full: '净水壶' },
-        food: { s: '粮', full: '燕麦饼' },
-        fuel: { s: '炭', full: '炉芯炭' }
+        food: { s: '口粮', full: '燕麦饼' },
+        fuel: { s: '燃料', full: '炉芯炭' }
       },
       money: '站币', unit: '块',
-      life: '值夜灯', lifeUnit: '盏',
+      life: '生命值', lifeUnit: '盏',
       pack: '补给篓', packShort: '篓',
       market: '救急摊', marketSub: '傍晚小摊每人只匀一份急用物资',
       card: '潮报', deck: '潮报牌',
@@ -49,11 +49,11 @@
       intro: '你和三户邻居每天领一点工钱，用铜币秘密出价，按顺序从杂货铺后门挑一只货箱带回家。留够井水、黑麦面包和柴才熬得过夜；小火苗全灭就只能坐雪橇下山。',
       res: {
         water: { s: '水', full: '一桶井水' },
-        food: { s: '粮', full: '黑麦面包' },
-        fuel: { s: '柴', full: '一捆柴' }
+        food: { s: '口粮', full: '黑麦面包' },
+        fuel: { s: '燃料', full: '一捆柴' }
       },
-      money: '铜币', unit: '枚',
-      life: '小火苗', lifeUnit: '颗',
+      money: '铜币', unit: '块',
+      life: '生命值', lifeUnit: '颗',
       pack: '货箱', packShort: '箱',
       market: '杂货铺后门', marketSub: '掌柜傍晚只肯匀一份急用的',
       card: '天气牌', deck: '天气牌',

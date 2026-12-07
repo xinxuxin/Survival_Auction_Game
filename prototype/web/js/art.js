@@ -64,6 +64,34 @@
     }
   };
 
+  function purse(open) {
+    var p = C(24, 24);
+    p.layer(function (L) {
+      L.poly([[8, 8], [16, 8], [21, 16], [18, 21], [6, 21], [3, 16]], 'B');
+      L.bevel(['B'], 'T', 'a');
+      L.rect(8, 8, 8, 2, 'g');
+      if (open) {
+        L.ell(12, 7, 5, 3, 'g'); L.hline(8, 15, 5, 'l'); L.hline(7, 16, 9, 'o');
+      } else {
+        L.poly([[6, 4], [18, 4], [15, 8], [9, 8]], 'T');
+        L.hline(7, 16, 9, 'y'); L.rect(11, 10, 2, 3, 'o');
+      }
+    }, 'K');
+    return p;
+  }
+  Object.values(SA.skins).forEach(function (skin) {
+    skin.assets.purse_open = { kind: 'icon', label: '钱袋', draw: function () { return purse(true); } };
+    skin.assets.purse_closed = { kind: 'icon', label: '已提交', draw: function () { return purse(false); } };
+    skin.assets.thinking = { kind: 'icon', label: '思考中', draw: function () {
+      var p = C(24, 24);
+      p.layer(function (L) {
+        L.rect(2, 5, 20, 10, 'W'); L.rect(5, 15, 4, 3, 'W');
+        [6, 11, 16].forEach(function (x) { L.rect(x, 9, 2, 2, 'K'); });
+      }, 'K');
+      return p;
+    } };
+  });
+
   var KIND = {
     icon: { w: 24, h: 24, pt: 1 },
     mini: { w: 11, h: 11, pt: 1 },

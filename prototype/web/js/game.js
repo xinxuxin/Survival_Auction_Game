@@ -88,7 +88,7 @@
       cursor: 0,          // 挑包队列走到第几个
       taken: {},          // 包 → {by, paid}
       recalled: [],       // 无人挑而收回的包
-      compare: [table === DUEL ? 'B' : 'C'],     // 出价页高亮比较的包（最多两只）
+      previewPack: null,   // Optional conditional preview, never a pick
       pickSel: null,      // 挑包阶段你点选的包
       market: {},         // id → {buy: 'water'|null, reason}
       stage: {}           // 动画进度标记
