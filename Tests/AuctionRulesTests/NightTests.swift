@@ -218,6 +218,7 @@ func allDownNight(_ setups: [(life: Int, stock: [Int])], need: Weather = .clear,
         #expect(zip(engine, engine.dropFirst()).contains { $0 == $1 }, "Python semantics repeat the first pick")
     }
 
+    /// RULES-v2 "席序与同价" example: [A,B,C,D] and A goes out -> next day [B,C,D].
     @Test func headSkipsEliminatedSeats() throws {
         // Yesterday's first seat goes out: today starts with the next living seat after it.
         var state = startedGame(seed: 41)
@@ -232,6 +233,7 @@ func allDownNight(_ setups: [(life: Int, stock: [Int])], need: Weather = .clear,
         #expect(state.today!.order == [ring[2], ring[3], ring[1]])
     }
 
+    /// RULES-v2 "席序与同价" example: [A,B,C,D], nobody out -> next day [B,C,D,A].
     @Test func fullTableRotatesOneSeatPerDay() {
         var state = startedGame(seed: 42)
         makeImmortal(&state)
