@@ -3,18 +3,37 @@ public struct SeatBid: Codable, Equatable, Sendable {
     public var amount: Int
 }
 
+/// One seat's night. Per-kind arrays are indexed by `ResourceKind.rawValue`; for every
+/// kind `usedByKind + shortageByKind == need`, and each total is the sum of its array.
 public struct NightReport: Codable, Equatable, Sendable {
     public var seat: Int
+    /// Units of each kind needed tonight.
     public var need: [Int]
-    /// Units of need that were covered.
+    /// Units of each kind used up tonight (`min(stock, need)`).
+    public var usedByKind: [Int]
+    /// Units of each kind missing tonight.
+    public var shortageByKind: [Int]
+    /// Units of each kind thrown away because of the overnight cap.
+    public var discardedByKind: [Int]
+    /// Units of need that were covered (sum of `usedByKind`).
     public var satisfied: Int
-    /// Units of need that were not covered (= life lost).
+    /// Units of need that were not covered (= life lost; sum of `shortageByKind`).
     public var shortage: Int
     public var lifeAfter: Int
     /// Stock kept after the night (capped at `stockCap` per kind).
     public var stockAfter: [Int]
-    /// Units thrown away because of the cap.
+    /// Units thrown away because of the cap (sum of `discardedByKind`).
     public var discarded: Int
+}
+
+/// Why the market passed a seat without asking it.
+public enum MarketAutoPassReason: String, Codable, Sendable {
+    /// Stock already covers tonight's need of every kind.
+    case notShort
+    /// Short of something, but cash is below the market price.
+    case cannotAfford
+    /// Neither short nor able to pay.
+    case notShortAndCannotAfford
 }
 
 /// Ordered, Codable game log. `Engine.apply` returns the events it produced; their
@@ -33,8 +52,9 @@ public enum GameEvent: Codable, Equatable, Sendable {
     case lotPicked(seat: Int, lot: Int, units: [Int], paid: Int, cashAfter: Int)
     case lotsDiscarded(lots: [Int])
     case marketBought(seat: Int, kind: ResourceKind, price: Int, cashAfter: Int)
-    /// `automatic`: the seat had nothing to buy or could not afford it.
-    case marketPassed(seat: Int, automatic: Bool)
+    /// `automatic` is `nil` when the player chose to pass, otherwise why the market skipped
+    /// the seat by itself.
+    case marketPassed(seat: Int, automatic: MarketAutoPassReason?)
     case nightSettled(NightReport)
     /// Life at 0 or below after the night (rule 5). On an all-down night this includes the
     /// winner, so every fallen seat gets one, followed by `allDownWinner`.

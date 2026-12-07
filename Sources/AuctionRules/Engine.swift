@@ -150,7 +150,7 @@ public enum Engine {
 
         case (.passMarket, .seat(let seat)):
             state.today!.marketDone[seat] = true
-            events.append(.marketPassed(seat: seat, automatic: false))
+            events.append(.marketPassed(seat: seat, automatic: nil))
             closeMarketIfDone(&state, &events)
 
         default:
@@ -214,7 +214,19 @@ public enum Engine {
 
     /// True when the seat could legally buy something tonight.
     public static func canBuy(_ player: PlayerState, need: [Int], price: Int) -> Bool {
-        player.cash >= price && (0..<kindCount).contains { player.stock[$0] < need[$0] }
+        autoPassReason(player, need: need, price: price) == nil
+    }
+
+    /// Why the market skips this seat tonight, or `nil` if it may buy.
+    public static func autoPassReason(_ player: PlayerState, need: [Int], price: Int) -> MarketAutoPassReason? {
+        let short = (0..<kindCount).contains { player.stock[$0] < need[$0] }
+        let affordable = player.cash >= price
+        switch (short, affordable) {
+        case (true, true): return nil
+        case (true, false): return .cannotAfford
+        case (false, true): return .notShort
+        case (false, false): return .notShortAndCannotAfford
+        }
     }
 
     private static func openMarket(_ state: inout GameState, _ events: inout [GameEvent]) {
@@ -222,10 +234,11 @@ public enum Engine {
         let leftover = today.takenBy.indices.filter { today.takenBy[$0] == nil }
         if !leftover.isEmpty { events.append(.lotsDiscarded(lots: leftover)) }
         state.phase = .market
-        for seat in today.order.sorted()
-        where !canBuy(state.players[seat], need: today.demandToday, price: state.config.shopPrice) {
+        for seat in today.order.sorted() {
+            guard let reason = autoPassReason(state.players[seat], need: today.demandToday,
+                                              price: state.config.shopPrice) else { continue }
             state.today!.marketDone[seat] = true
-            events.append(.marketPassed(seat: seat, automatic: true))
+            events.append(.marketPassed(seat: seat, automatic: reason))
         }
         closeMarketIfDone(&state, &events)
     }
@@ -246,21 +259,26 @@ public enum Engine {
         // Everybody settles at the same time.
         for seat in today.order.sorted() {
             var player = state.players[seat]
+            var used = [Int](repeating: 0, count: kindCount)
+            var short = [Int](repeating: 0, count: kindCount)
             var kept = [Int](repeating: 0, count: kindCount)
-            var discarded = 0
+            var thrown = [Int](repeating: 0, count: kindCount)
             for kind in 0..<kindCount {
-                satisfied[seat] += min(player.stock[kind], need[kind])
-                shortage[seat] += max(0, need[kind] - player.stock[kind])
-                let left = max(0, player.stock[kind] - need[kind])
+                used[kind] = min(player.stock[kind], need[kind])
+                short[kind] = need[kind] - used[kind]
+                let left = player.stock[kind] - used[kind]
                 kept[kind] = min(config.stockCap, left)
-                discarded += left - kept[kind]
+                thrown[kind] = left - kept[kind]
             }
+            satisfied[seat] = used.reduce(0, +)
+            shortage[seat] = short.reduce(0, +)
             player.stock = kept
             player.life -= shortage[seat]
             state.players[seat] = player
             events.append(.nightSettled(NightReport(
-                seat: seat, need: need, satisfied: satisfied[seat], shortage: shortage[seat],
-                lifeAfter: player.life, stockAfter: kept, discarded: discarded)))
+                seat: seat, need: need, usedByKind: used, shortageByKind: short, discardedByKind: thrown,
+                satisfied: satisfied[seat], shortage: shortage[seat],
+                lifeAfter: player.life, stockAfter: kept, discarded: thrown.reduce(0, +))))
         }
 
         let survivors = today.order.filter { state.players[$0].life > 0 }
