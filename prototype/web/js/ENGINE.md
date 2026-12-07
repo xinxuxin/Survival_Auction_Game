@@ -39,7 +39,7 @@ aliveCount, seatOrder, ownBid, weatherDecks, missingTonight
 
 Resource indices are `0` water, `1` food, `2` fuel, including in `stock`, demands, and `lots[i].units`. `lots` retains the full day's offer; `availableLots` is empty once picking is over. `ownBid` is `null` when not submitted. `seatOrder` and `aliveCount` refer to seats at the **start of the displayed day**, including on `finished`; apply `playerEliminated` events for post-night standings. Each weather deck has `{ firstDay, cards, bad, remainingCards, remainingBad }`; tomorrow's forecast already counts as shown.
 
-The view contains no other seat's private state or sealed bid. The only weather cards available to the UI are in forecast events: today's and tomorrow's, never a later day until announced. A bid can be known to have been placed (`bidSealed` carries only a seat); its amount becomes public only at `bidsRevealed`. This is a local presentation boundary, not multiplayer secrecy: anyone with the seed and rules can replay or compute future draws.
+The web mock folds only these public events into its table state ([`table.js`](table.js)) and reads `view` for phase, available lots and the input point; it never needs the sealed bids or later weather. The view contains no other seat's private state or sealed bid. The only weather cards available to the UI are in forecast events: today's and tomorrow's, never a later day until announced. A bid can be known to have been placed (`bidSealed` carries only a seat); its amount becomes public only at `bidsRevealed`. This is a local presentation boundary, not multiplayer secrecy: anyone with the seed and rules can replay or compute future draws.
 
 ### Public events
 

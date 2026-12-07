@@ -82,6 +82,20 @@
   Object.values(SA.skins).forEach(function (skin) {
     skin.assets.purse_open = { kind: 'icon', label: '钱袋', draw: function () { return purse(true); } };
     skin.assets.purse_closed = { kind: 'icon', label: '已提交', draw: function () { return purse(false); } };
+    /* 首局引导的小手：食指朝上，界面按需要上下翻转 */
+    skin.assets.hand = { kind: 'icon', label: '引导小手', draw: function () {
+      var p = C(24, 24);
+      p.layer(function (L) {
+        L.rect(8, 2, 4, 10, 'H'); L.px(8, 2, null); L.px(11, 2, null);
+        L.rect(12, 8, 3, 5, 'H'); L.rect(15, 9, 3, 4, 'H'); L.rect(18, 10, 2, 4, 'H');
+        L.rect(6, 11, 14, 8, 'H'); L.rect(3, 12, 4, 4, 'H'); L.rect(4, 16, 3, 2, 'H');
+        L.rect(9, 3, 2, 2, 'W');
+        L.vline(12, 9, 12, 'P'); L.vline(15, 10, 12, 'P'); L.vline(18, 11, 13, 'P');
+        L.hline(7, 19, 18, 'P'); L.vline(11, 6, 11, 'P');
+        L.rect(7, 19, 12, 4, 'f'); L.hline(7, 18, 22, 'a'); L.rect(8, 20, 2, 1, 'e');
+      }, 'K');
+      return p;
+    } };
     skin.assets.thinking = { kind: 'icon', label: '思考中', draw: function () {
       var p = C(24, 24);
       p.layer(function (L) {

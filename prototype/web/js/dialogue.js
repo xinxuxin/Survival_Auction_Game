@@ -1,8 +1,13 @@
-/* Public, phase-specific NPC dialogue. Each rendered line is at most 10 characters. */
+/* Public, phase-specific NPC dialogue. Each rendered line is at most 10 characters.
+ * `rules` are said once per phase during the guided first game: a rule in passing. */
 (function () {
   'use strict';
   window.SA.dialogue = {
     tide: {
+      rules: {
+        morning: '价高的人先挑', seal: '出 0 就不挑篓', reveal: '挑中了才付钱',
+        market: '只能补今晚缺的', night: '缺一份灭一盏灯'
+      },
       careful: {
         morning: ['先数今晚的水', '伞收好了', '先看看缺什么', '船靠岸了'],
         seal: ['封签别沾水', '纸签压牢了', '我交好了', '账本先合上'],
@@ -26,6 +31,10 @@
       }
     },
     snow: {
+      rules: {
+        morning: '价高的人先挑', seal: '出 0 就不挑箱', reveal: '挑中了才付钱',
+        market: '只能补今晚缺的', night: '缺一份灭一颗火'
+      },
       careful: {
         morning: ['先数水桶', '围巾裹紧点', '先看看缺什么', '柴在炉边'],
         seal: ['别叫雪打湿', '纸条折好了', '压在手套下', '封好了'],

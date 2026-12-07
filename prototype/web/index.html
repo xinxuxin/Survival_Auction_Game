@@ -24,24 +24,29 @@
     <label><input type="checkbox" id="gd"> 安全区与分区示意线</label>
     <label><input type="checkbox" id="bg"> 大字号（模拟动态字体）</label>
 
-    <h2>直达画面</h2>
+    <h2>调试直达（真引擎 + 替身玩家）</h2>
     <div class="jump">
       <button data-jump="home">首页</button>
-      <button data-jump="day">每日·出价</button>
-      <button data-jump="duel">两人对决 · 出价</button>
+      <button data-jump="guide">首局引导 · 第 1 天</button>
+      <button data-jump="day">第 6 天示例 · 出价</button>
       <button data-jump="keypad">出价键盘</button>
-      <button data-jump="reveal">揭晓·挑包</button>
+      <button data-jump="reveal">揭晓 · 挑箱</button>
       <button data-jump="market">集市</button>
       <button data-jump="night">夜里结算</button>
+      <button data-jump="three">三人桌</button>
+      <button data-jump="duel">两人对决</button>
+      <button data-jump="late">第 18 天加码</button>
       <button data-jump="out">出局三入口</button>
-      <button data-jump="final">终局</button>
+      <button data-jump="final">终局（同晚全倒）</button>
+      <button data-jump="replay">逐日回放</button>
       <button data-jump="weather">天气牌详情</button>
       <button data-jump="tutorial">规则教学</button>
     </div>
+    <div class="note" id="seedinfo"></div>
 
     <h2>其他</h2>
     <div><a href="gallery.html">图标总览（含灰阶检查）</a></div>
-    <div class="note" style="margin-top:8px">从首页点「看一天示例」可沿同一张牌桌出价、揭晓、逛集市和结算。点亮起的 NPC 头像可重看最近一句。</div>
+    <div class="note" style="margin-top:8px">从首页点「开始」打一整局：第一次打开带手把手引导（固定种子），之后随机种子；设置里能看和输入种子。调试直达是临时局，不会覆盖「继续」的存档。点亮起的 NPC 头像可重看最近一句。</div>
     <div class="note" style="margin-top:8px">标题与大号日数用 Fusion Pixel Font 12px（OFL 1.1，见 <a href="fonts/OFL.txt">fonts/OFL.txt</a>），其余用系统字体。</div>
   </aside>
 
@@ -67,7 +72,8 @@
 <script src="js/skin-snow.js"></script>
 <script src="js/art.js"></script>
 <script src="js/content.js"></script>
-<script src="js/game.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/table.js"></script>
 <script src="js/dialogue.js"></script>
 <script src="js/app.js"></script>
 </body>
