@@ -269,19 +269,27 @@ public enum Engine {
         }
 
         var result: GameResult?
+        var allDownLevel: TieBreakLevel?
         if survivors.isEmpty {
+            // Decided before anybody is marked out: the keys only read tonight's numbers.
             let (winner, level) = allDownWinner(state, order: today.order, satisfied: satisfied)
             result = GameResult(winner: winner, day: today.day, allDown: true, decidedBy: level)
+            allDownLevel = level
         } else if survivors.count == 1 {
             result = GameResult(winner: survivors[0], day: today.day, allDown: false, decidedBy: nil)
         }
 
-        for seat in today.order.sorted() where state.players[seat].life <= 0 && seat != result?.winner {
+        // Rule 5: everybody at 0 life or less is out -- on an all-down night the winner too.
+        for seat in today.order.sorted() where state.players[seat].life <= 0 {
             state.players[seat].eliminatedOnDay = today.day
             events.append(.playerEliminated(seat: seat, day: today.day))
         }
 
         if let result {
+            if let allDownLevel {
+                // Rule 6: the tie-break names the single winner among the fallen.
+                events.append(.allDownWinner(seat: result.winner, day: today.day, decidedBy: allDownLevel))
+            }
             state.result = result
             state.phase = .finished
             events.append(.gameEnded(result))

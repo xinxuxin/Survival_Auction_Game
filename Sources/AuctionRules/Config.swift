@@ -88,19 +88,40 @@ public struct RuleConfig: Codable, Equatable, Sendable {
     /// Standard config: 17 + 6 + 5 = 28.
     public var lastDay: Int { hardDay - 1 + kindCount * stockCap + startingLife }
 
+    /// Accepted ranges. Far wider than any tuning needs, and small enough that no sum in the
+    /// engine can overflow: cash stays below `maxMoney * (1 + lastDay)`, stock below
+    /// `stockCap + 2 * maxUnits + 1`, and the schedule has at most `lastDay + 1` days.
+    public static let moneyRange = 0...1_000_000
+    public static let priceRange = 1...1_000_000
+    public static let lifeRange = 1...1_000
+    public static let stockCapRange = 0...1_000
+    public static let duelUnitsRange = 1...1_000
+    /// Cards per weather deck (so `hardDay` is at most 2 * 1,000 + 1).
+    public static let deckCardsRange = 0...1_000
+
     public func validate() throws(RuleError) {
         func check(_ ok: Bool, _ why: String) throws(RuleError) {
             if !ok { throw RuleError.invalidConfig(why) }
         }
+        func check(_ value: Int, in range: ClosedRange<Int>, _ name: String) throws(RuleError) {
+            try check(range.contains(value), "\(name) \(value) outside \(range.lowerBound)...\(range.upperBound)")
+        }
         try check(rulesVersion == RuleConfig.currentRulesVersion, "unsupported rules version \(rulesVersion)")
         try check(playerCount == 4, "only four players are supported")
-        try check(startingCash >= 0 && income >= 0 && shopPrice > 0, "money values must be non-negative")
-        try check(startingLife > 0 && startingStock >= 0 && stockCap >= 0, "life/stock out of range")
-        try check(startingStock <= stockCap, "starting stock above cap")
+        // Ranges first: the cross-field checks below add these numbers.
+        try check(startingCash, in: Self.moneyRange, "startingCash")
+        try check(income, in: Self.moneyRange, "income")
+        try check(shopPrice, in: Self.priceRange, "shopPrice")
+        try check(startingLife, in: Self.lifeRange, "startingLife")
+        try check(stockCap, in: Self.stockCapRange, "stockCap")
+        try check(startingStock, in: 0...stockCap, "startingStock")
+        try check(duelEarlyUnitsPerKind, in: Self.duelUnitsRange, "duelEarlyUnitsPerKind")
+        try check(openingDeckCards, in: Self.deckCardsRange, "openingDeckCards")
+        try check(secondDeckCards, in: Self.deckCardsRange, "secondDeckCards")
+        try check(hardDay, in: 1...(2 * Self.deckCardsRange.upperBound + 1), "hardDay")
         try check(0 <= openingDeckBad && openingDeckBad <= openingDeckCards, "opening deck")
         try check(0 <= secondDeckBadMin && secondDeckBadMin <= secondDeckBadMax
                   && secondDeckBadMax <= secondDeckCards, "second deck")
         try check(openingDeckCards + secondDeckCards == hardDay - 1, "decks must cover days before hardDay")
-        try check(duelEarlyUnitsPerKind >= 1, "duel packs")
     }
 }

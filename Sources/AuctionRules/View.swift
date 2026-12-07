@@ -11,7 +11,9 @@ public struct PlayerView: Equatable, Sendable {
     public var needToday: [Int]
     public var needTomorrow: [Int]
     public var lots: [Lot]
-    /// Indices of lots nobody has taken yet.
+    /// Indices of lots that can still be taken: every untaken lot while bidding and
+    /// picking, none once the picks are over (leftovers are discarded, `lotsDiscarded`).
+    /// `lots` keeps the whole morning offer for the replay.
     public var availableLots: [Int]
     public var shopPrice: Int
     public var aliveCount: Int
@@ -49,10 +51,15 @@ extension GameState {
     public func view(for seat: Int) -> PlayerView? {
         guard let today, players.indices.contains(seat) else { return nil }
         let player = players[seat]
+        let available: [Int]
+        switch phase {
+        case .bidding, .picking: available = today.takenBy.indices.filter { today.takenBy[$0] == nil }
+        case .notStarted, .market, .finished: available = []
+        }
         return PlayerView(
             seat: seat, day: today.day, phase: phase, cash: player.cash, life: player.life, stock: player.stock,
             needToday: today.demandToday, needTomorrow: today.demandTomorrow, lots: today.lots,
-            availableLots: today.takenBy.indices.filter { today.takenBy[$0] == nil },
+            availableLots: available,
             shopPrice: config.shopPrice, aliveCount: today.order.count, seatOrder: today.order,
             ownBid: today.bids[seat]
         )

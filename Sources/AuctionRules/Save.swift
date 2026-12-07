@@ -20,7 +20,12 @@ public enum SaveError: Error, Equatable, Sendable {
 /// result to match the saved state and events exactly, so a save is both a snapshot and
 /// a proof of how the game got there.
 public struct GameSave: Codable, Equatable, Sendable {
-    public static let currentFormat = 1
+    /// Save layout version. Older and newer formats are refused by their header; there are
+    /// no migrations (no released app yet).
+    /// - 1: first v2 engine.
+    /// - 2: all-down night eliminates the winner too (`allDownWinner` event), per-kind night
+    ///   report, reason for automatic market passes.
+    public static let currentFormat = 2
 
     public var format: Int
     public var rulesVersion: Int
@@ -46,9 +51,26 @@ public struct GameSave: Codable, Equatable, Sendable {
         return try encoder.encode(self)
     }
 
+    /// Only the version header, so any format can be identified before its body is read.
+    private struct Header: Decodable {
+        var format: Int
+    }
+
+    /// Reads the format header first: another format is `.unsupportedFormat` whatever its
+    /// body looks like; only the current format's body is decoded.
     public static func decode(_ data: Data) throws(SaveError) -> GameSave {
+        let decoder = JSONDecoder()
+        let header: Header
         do {
-            return try JSONDecoder().decode(GameSave.self, from: data)
+            header = try decoder.decode(Header.self, from: data)
+        } catch {
+            throw SaveError.decoding(String(describing: error))
+        }
+        guard header.format == currentFormat else {
+            throw SaveError.unsupportedFormat(found: header.format, supported: currentFormat)
+        }
+        do {
+            return try decoder.decode(GameSave.self, from: data)
         } catch {
             throw SaveError.decoding(String(describing: error))
         }

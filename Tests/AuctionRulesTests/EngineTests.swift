@@ -36,6 +36,24 @@ import Testing
         #expect(events.contains(.lotsDiscarded(lots: [0, 1, 3])))
     }
 
+    @Test func availableLotsFollowThePhase() throws {
+        var state = startedGame()
+        let order = state.today!.order
+        #expect(state.view(for: order[0])!.availableLots == [0, 1, 2, 3], "bidding: everything is on offer")
+        try act(&state, order[0], .bid(2))
+        try act(&state, order[1], .bid(1))
+        for seat in order.dropFirst(2) { try act(&state, seat, .bid(0)) }
+        #expect(state.phase == .picking)
+        try act(&state, order[0], .pick(lot: 1))
+        #expect(state.view(for: order[1])!.availableLots == [0, 2, 3], "picking: only untaken lots")
+        try act(&state, order[1], .pick(lot: 3))
+        #expect(state.phase == .market)
+        for seat in order {
+            #expect(state.view(for: seat)!.availableLots.isEmpty, "market: leftovers were discarded")
+            #expect(state.view(for: seat)!.lots == state.today!.lots)
+        }
+    }
+
     @Test func bidOfWholeBalanceIsAccepted() throws {
         var state = startedGame()
         let seat = state.today!.order[1]

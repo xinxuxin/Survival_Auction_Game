@@ -100,8 +100,47 @@ func allDownNight(_ setups: [(life: Int, stock: [Int])], need: Weather = .clear,
         // Seats 2 and 3 tie on every key; seat 2 is earlier in today's order.
         #expect(state.result == GameResult(winner: order[2], day: 1, allDown: true, decidedBy: .seatOrder))
         #expect(events.last == .gameEnded(state.result!))
-        #expect(state.players[order[2]].isAlive)
-        #expect([order[0], order[1], order[3]].allSatisfy { !state.players[$0].isAlive })
+    }
+
+    /// Rule 5: at 0 life or less you are out -- the all-down winner too. Rule 6 then names
+    /// the winner; `aliveSeats` is empty.
+    @Test func allDownEliminatesEveryoneIncludingTheWinner() throws {
+        let (state, events) = try allDownNight([(1, [0, 0, 0]), (1, [0, 0, 0]), (2, [0, 0, 0]), (2, [0, 0, 0])])
+        let order = state.today!.order
+        #expect(state.result?.winner == order[2])
+        #expect(state.aliveSeats.isEmpty)
+        for seat in order {
+            #expect(state.players[seat].eliminatedOnDay == 1)
+            #expect(events.contains(.playerEliminated(seat: seat, day: 1)))
+        }
+    }
+
+    @Test func allDownWinnerEventFollowsTheEliminations() throws {
+        let (state, events) = try allDownNight([(1, [0, 0, 0]), (2, [0, 0, 0]), (1, [0, 0, 0]), (1, [0, 0, 0])])
+        let result = try #require(state.result)
+        #expect(result.allDown && result.decidedBy == .life)
+        #expect(Array(events.suffix(6)) == (0..<4).map { GameEvent.playerEliminated(seat: $0, day: 1) } + [
+            .allDownWinner(seat: result.winner, day: 1, decidedBy: .life),
+            .gameEnded(result),
+        ])
+    }
+
+    @Test func singleSurvivorWinsWithoutTieBreakEvent() throws {
+        var state = startedGame(seed: 12)
+        let order = state.today!.order
+        state.today!.weatherToday = .clear
+        for seat in order.dropFirst() {
+            state.players[seat].life = 1
+            state.players[seat].stock = [0, 0, 0]
+            state.players[seat].cash = 0
+        }
+        var events: [GameEvent] = []
+        for seat in order { events += try act(&state, seat, .bid(0)) }
+        while state.phase == .market { events += try act(&state, state.pendingSeats.first!, .passMarket) }
+        #expect(state.result == GameResult(winner: order[0], day: 1, allDown: false, decidedBy: nil))
+        #expect(state.aliveSeats == [order[0]])
+        #expect(!events.contains { if case .allDownWinner = $0 { true } else { false } })
+        #expect(events.filter { if case .playerEliminated = $0 { true } else { false } }.count == 3)
     }
 
     @Test func seatOrderTieBreakUsesTodaysRotatedOrder() throws {

@@ -52,6 +52,23 @@ import Testing
         #expect(Autopilot.nextCommand(state) == nil, "no computer is pending after restore")
     }
 
+    /// Regression (review finding 2): after the picks the leftover packs are discarded, so
+    /// the market screen must not offer them. Seed 2: the human passes the auction on day 1
+    /// and lands in the market.
+    @Test func noLotIsAvailableInTheMarketAfterTheHumanPassed() throws {
+        var session = try GameSession(setup: .standardTable(gameID: 3, seed: 2))
+        let offered = try #require(session.state.view(for: 0)).lots
+        #expect(try #require(session.state.view(for: 0)).availableLots == Array(offered.indices))
+        let produced = try session.submit(.bid(0), seat: 0)
+        #expect(session.state.phase == .market)
+        #expect(session.state.day == 1)
+        #expect(session.waitingFor == [0])
+        #expect(produced.contains { if case .lotsDiscarded = $0 { true } else { false } })
+        let view = try #require(session.state.view(for: 0))
+        #expect(view.availableLots.isEmpty)
+        #expect(view.lots == offered, "the original offer stays visible for the replay")
+    }
+
     @Test func humanCannotActForAComputerSeat() throws {
         var session = try newSession()
         #expect(throws: SessionError.notHumanSeat(2)) { try session.submit(.bid(1), seat: 2) }

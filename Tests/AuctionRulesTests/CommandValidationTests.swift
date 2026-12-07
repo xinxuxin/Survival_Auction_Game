@@ -162,6 +162,39 @@ import Testing
         }
     }
 
+    @Test func futureSaveFormatIsReportedAsUnsupportedFormat() {
+        // Only the version header is read before deciding; the body of a newer format may
+        // look like anything.
+        let future = GameSave.currentFormat + 1
+        let data = Data(#"{"format":\#(future),"payload":[]}"#.utf8)
+        #expect(throws: SaveError.unsupportedFormat(found: future, supported: GameSave.currentFormat)) {
+            try GameSave.decode(data)
+        }
+    }
+
+    @Test func previousSaveFormatIsRejectedByVersion() throws {
+        // Format 2 changed the event log (all-down eliminations, per-kind night report,
+        // market auto-pass reason). A format-1 save is refused by its header.
+        #expect(GameSave.currentFormat == 2)
+        let (setup, commands, events, state) = randomGame(seed: 81, stopAfter: 10)
+        let save = GameSave(setup: setup, commands: commands, events: events, state: state)
+        var json = try JSONSerialization.jsonObject(with: try save.encoded()) as! [String: Any]
+        json["format"] = 1
+        let data = try JSONSerialization.data(withJSONObject: json)
+        #expect(throws: SaveError.unsupportedFormat(found: 1, supported: 2)) { try GameSave.decode(data) }
+    }
+
+    @Test func saveWithoutAVersionHeaderIsADecodingError() {
+        for text in [#"{}"#, #"{"format":"2"}"#, #"[]"#, "not json"] {
+            #expect(throws: SaveError.self) { try GameSave.decode(Data(text.utf8)) }
+            do {
+                _ = try GameSave.decode(Data(text.utf8))
+            } catch {
+                guard case .decoding = error else { Issue.record("\(text): \(error)"); continue }
+            }
+        }
+    }
+
     @Test func tamperedSaveIsRejected() {
         let (setup, commands, events, state) = randomGame(seed: 80, stopAfter: 12)
         var save = GameSave(setup: setup, commands: commands, events: events, state: state)
@@ -234,7 +267,7 @@ func randomLegalCommand(_ state: GameState, _ rng: inout Xoshiro256StarStar, eag
             }
             let result = try #require(state.result)
             #expect(result.day <= 28)
-            #expect(state.aliveSeats == [result.winner])
+            #expect(state.aliveSeats == (result.allDown ? [] : [result.winner]))
             endDays[result.day, default: 0] += 1
         }
         #expect(endDays.filter { $0.key >= 18 }.values.reduce(0, +) >= 100, "\(endDays.sorted { $0.key < $1.key })")
@@ -273,7 +306,7 @@ func randomLegalCommand(_ state: GameState, _ rng: inout Xoshiro256StarStar, eag
             }
             let result = try #require(state.result)
             #expect(result.day <= 28)
-            #expect(state.aliveSeats == [result.winner])
+            #expect(state.aliveSeats == (result.allDown ? [] : [result.winner]))
             endDays[result.day, default: 0] += 1
         }
         // Coverage check: positions really play deep into the hard days (28 is a worst-case

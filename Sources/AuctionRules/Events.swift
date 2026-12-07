@@ -36,6 +36,12 @@ public enum GameEvent: Codable, Equatable, Sendable {
     /// `automatic`: the seat had nothing to buy or could not afford it.
     case marketPassed(seat: Int, automatic: Bool)
     case nightSettled(NightReport)
+    /// Life at 0 or below after the night (rule 5). On an all-down night this includes the
+    /// winner, so every fallen seat gets one, followed by `allDownWinner`.
     case playerEliminated(seat: Int, day: Int)
+    /// Everybody still in went down on the same night; the rule-6 tie-break picked `seat`
+    /// at level `decidedBy`. Comes after that night's `playerEliminated` events and right
+    /// before `gameEnded`.
+    case allDownWinner(seat: Int, day: Int, decidedBy: TieBreakLevel)
     case gameEnded(GameResult)
 }

@@ -95,7 +95,8 @@ public enum TieBreakLevel: String, Codable, Sendable {
 public struct GameResult: Codable, Equatable, Sendable {
     public var winner: Int
     public var day: Int
-    /// Everybody still alive went down on the final night.
+    /// Everybody still alive went down on the final night. Then every player, the winner
+    /// included, is eliminated (`aliveSeats` is empty) and the tie-break picked `winner`.
     public var allDown: Bool
     /// Set when `allDown` (`nil` if only one player went down on that night).
     public var decidedBy: TieBreakLevel?
@@ -130,6 +131,7 @@ public struct GameState: Codable, Equatable, Sendable {
     public var config: RuleConfig { setup.config }
     public var gameID: UInt64 { setup.gameID }
     public var day: Int { today?.day ?? 0 }
+    /// Seats not eliminated. After the game: `[winner]`, or empty after an all-down night.
     public var aliveSeats: [Int] { players.filter(\.isAlive).map(\.seat) }
 
     /// Seats whose input the engine is waiting for (empty when finished or not started).
