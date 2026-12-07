@@ -38,6 +38,7 @@ for (const skinId of ['tide', 'snow']) {
 /* ---------- 页面 ---------- */
 function makeDom(hash) {
   const errors = [];
+  const talkTimers = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', (e) => errors.push(e.message || String(e)));
   vc.on('error', (e) => errors.push(String(e)));
@@ -51,9 +52,21 @@ function makeDom(hash) {
       win.matchMedia = () => ({ matches: false, addEventListener() {} });
       win.__noConfirm = true;
       win.confirm = () => true;
+      win.Math.random = () => 0; // first line; bold mentions the amount after reveal
+      const schedule = win.setTimeout.bind(win), cancel = win.clearTimeout.bind(win);
+      win.setTimeout = (fn, ms, ...args) => {
+        if (ms !== 2500) return schedule(fn, ms, ...args);
+        const id = -(talkTimers.length + 1);
+        talkTimers.push({ fn, cancelled: false });
+        return id;
+      };
+      win.clearTimeout = (id) => {
+        if (id < 0) talkTimers[-id - 1].cancelled = true;
+        else cancel(id);
+      };
     },
   });
-  return new Promise((res) => dom.window.addEventListener('load', () => res({ dom, errors })));
+  return new Promise((res) => dom.window.addEventListener('load', () => res({ dom, errors, talkTimers })));
 }
 
 const SCREENS = ['home', 'day', 'keypad', 'reveal', 'market', 'night', 'out', 'final', 'weather', 'tutorial'];
@@ -63,8 +76,72 @@ const EXPECT = {
 };
 const FORBIDDEN = [/stardew/i, /星露谷/];
 
+// jsdom does not lay out CSS. Project only the explicitly sized safe areas and
+// grid tracks from the loaded stylesheet. Check actual painted geometry in a browser.
+function layout(w, label, big = false) {
+  const d = w.document;
+  const css = (el) => w.getComputedStyle(typeof el === 'string' ? d.querySelector(el) : el);
+  const px = (s) => Number(s.replace(/px$/, ''));
+  const ints = (s) => s.split(/\s+/).map(px);
+  const W = px(css('#phone').width), H = px(css('#phone').height);
+  ok(W === 393 && H === 852, `${label}: 393×852 phone`);
+  const rect = (el) => {
+    const c = css(el), x = px(c.left), y = px(c.top);
+    return [x, y, W - px(c.right), y + px(c.height)];
+  };
+  const [h, b, f] = ['.hdr', '.body', '.ftr'].map(rect);
+  const contains = (a, z) => z[0] >= a[0] && z[1] >= a[1] && z[2] <= a[2] && z[3] <= a[3] && z[0] < z[2] && z[1] < z[3];
+  for (const z of [h, b, f]) ok(contains([0, 59, W, H - 34], z), `${label}: zone inside safe area: ${z}`);
+  ok(h[3] <= b[1] && b[3] <= f[1], `${label}: header, body and fixed dock do not overlap`);
+  if (!d.querySelector('.board')) return;
+  ok(h[3] - h[1] <= 170, `${label}: compact supply header`);
+  const board = css('.board');
+  const [rGap, cGap] = ints(board.gap);
+  const rows = ints(board.gridTemplateRows);
+  const cols = Array.from(board.gridTemplateColumns.matchAll(/(\d+)px/g), (m) => +m[1]);
+  const pad = ints(css('.body').padding);
+  const [pt, ph, pb] = pad;
+  const fitW = b[2] - b[0] - ph * 2;
+  const fitH = b[3] - b[1] - pt - pb;
+  ok(cols.length === 2 && cols.every((n) => n >= 64 && n <= 76), `${label}: both rails 64–76pt`);
+  const sum = (ns) => ns.reduce((x, y) => x + y, 0);
+  const widths = [cols[0], fitW - sum(cols) - cGap * 2, cols[1]];
+  const boardH = sum(rows) + rGap * 4;
+  if (!big) ok(boardH + 48 <= fitH, `${label}: table tracks plus 48pt status budget fit before dock`);
+  else ok(css('.body').overflowY === 'auto' && css('.ftr').position === 'absolute', `${label}: large text scroll stays above fixed dock`);
+  const cell = (r, c, rend = r + 1, cend = c + 1) => [
+    sum(widths.slice(0, c - 1)) + cGap * (c - 1),
+    sum(rows.slice(0, r - 1)) + rGap * (r - 1),
+    sum(widths.slice(0, cend - 1)) + cGap * (cend - 2),
+    sum(rows.slice(0, rend - 1)) + rGap * (rend - 2),
+  ];
+  const used = [...d.querySelector('.board').children].map((el) => {
+    const c = css(el);
+    return [el.className, c.gridArea ? cell(...c.gridArea.split(' / ').map(Number)) : cell(+c.gridRow, +c.gridColumn)];
+  });
+  for (const [i, [name, box]] of used.entries()) {
+    ok(contains([0, 0, fitW, boardH], box), `${label}: ${name} has reserved space in the board`);
+    for (const [other, z] of used.slice(i + 1)) {
+      ok(box[2] <= z[0] || z[2] <= box[0] || box[3] <= z[1] || z[3] <= box[1], `${label}: ${name} overlaps ${other}`);
+    }
+  }
+  for (const row of d.querySelectorAll('.pack-row')) {
+    const laneW = (widths[1] - px(css(row).gap)) / 2;
+    ok(laneW >= 80 && row.children.length <= 2, `${label}: supply cards fit a two-track row`);
+    for (const card of row.children) {
+      ok(card.querySelector('.pack-items').nextElementSibling.matches('.pack-note'), `${label}: winner label must follow (not cover) supplies`);
+      ok(css(card.querySelector('.pack-note')).position !== 'absolute', `${label}: winner label remains in the flow`);
+    }
+  }
+  if (d.querySelector('.bid-panel')) {
+    const budget = px(css('.stepper').height) + px(css('.dock-hint').minHeight) + px(css('.bid-panel .btn:last-child').minHeight) +
+      2 * px(css('.bid-panel').gap) + 2 * px(css('.bid-panel').paddingTop) + 2 * px(css('.bid-panel').marginTop);
+    ok(budget <= f[3] - f[1], `${label}: stepper, hint and seal fit the fixed dock`);
+  }
+}
+
 for (const skin of ['tide', 'snow']) {
-  const { dom, errors } = await makeDom(`#skin=${skin}&screen=home&reduce=1`);
+  const { dom, errors, talkTimers } = await makeDom(`#skin=${skin}&screen=home&reduce=1`);
   const w = dom.window, app = w.SA.app;
   for (const s of SCREENS) {
     app.setup(s); app.render();
@@ -72,7 +149,7 @@ for (const skin of ['tide', 'snow']) {
     ok(text.includes(EXPECT[skin][s]), `${skin}/${s} 应含「${EXPECT[skin][s]}」`);
     for (const re of FORBIDDEN) ok(!re.test(w.document.documentElement.innerHTML), `${skin}/${s} 不该出现 ${re}`);
     ok(!/undefined|NaN|\[object/.test(text), `${skin}/${s} 文本里有 undefined/NaN：` + (text.match(/.{0,30}(undefined|NaN|\[object).{0,30}/) || [''])[0]);
-    // 可点区域至少 44pt：检查按钮没有被写死成更小（只能查样式表里的类）
+    layout(w, `${skin}/${s}`);
   }
   // 按钮一路点下去
   const click = (sel) => {
@@ -123,6 +200,63 @@ for (const skin of ['tide', 'snow']) {
   click('[data-act="skip"]');
   ok(app.st.r.recalled.length === 1, `${skin} 你出 0 时应收回 1 只包`);
   ok(w.document.querySelector('[data-act="go"][data-arg="market"]'), `${skin} 没拿包、余额 22：应能去集市`);
+  // Speech lifecycle, public-state gates, and no stale expiry after replays.
+  app.setup('day'); app.render();
+  const q = (sel) => w.document.querySelector(sel);
+  const count = (sel) => w.document.querySelectorAll(sel).length;
+  const talk = () => Array.from(w.document.querySelectorAll('.bubble'), (node) => node.textContent).join(' ');
+  const morning = talk();
+  const oldMorning = talkTimers.at(-1);
+  ok(morning && count('.npc-bid') === 3 && !q('.npc-bid').textContent.includes('出 '), `${skin}: morning line and no visible bid`);
+  click('[data-act="talk"][data-arg="careful"]');
+  oldMorning.fn(); // model a timeout callback arriving after replay
+  ok(oldMorning.cancelled && talk() === morning, `${skin}: stale expiry must not clear newer replay`);
+  const dock = q('.ftr');
+  talkTimers.at(-1).fn();
+  ok(!talk() && q('.ftr') === dock, `${skin}: speech expires independently of table/dock`);
+  click('[data-act="seal"]');
+  ok(count('.bubble') === 1 && !talk().includes('7') && Array.from(w.document.querySelectorAll('.npc-bid')).every((n) => n.textContent === '已封价'), `${skin}: sealed phase never publishes amounts`);
+  click('[data-act="skip"]');
+  ok(count('.bubble') === 2 && talk().includes('7') && q('[data-npc="bold"] .npc-bid').textContent === '出 7', `${skin}: reveal speech uses newly public bid`);
+  click('[data-act="talk"][data-arg="careful"]');
+  ok(count('.bubble') === 2 && talk().includes(morning), `${skin}: replay preserves latest line and two-bubble cap`);
+  layout(w, `${skin}/reveal with two bubbles`);
+  const fromOldRound = talkTimers.at(-1);
+  app.setup('night'); app.render();
+  fromOldRound.fn();
+  ok(count('.bubble') === 1 && q('[data-npc="careful"] .npc-loss').textContent === '体力 −1', `${skin}: night speech survives callback from earlier round`);
+  click('[data-act="nightDetails"]');
+  click('[data-act="nightOpen"][data-arg="careful"]');
+  ok(q('.night-details .ntab').rows.length === 4 && q('.night-details td.short').textContent === '1', `${skin}: concise per-resource night details`);
+  click('.night-details [data-act="closeSheet"]');
+  ok(!q('.night-details'), `${skin}: close night details in place`);
+
+  app.st.big = true;
+  for (const name of SCREENS) {
+    app.setup(name); app.render();
+    layout(w, `${skin}/${name}/large`, true);
+  }
+  app.st.big = false;
+  for (const name of ['day', 'reveal', 'market', 'night']) {
+    app.setup(name, true); app.render();
+    ok(count('.npc.left-mid') === 1 && count('.table-pack') === 2, `${skin}/${name}: duel has exactly two packs and a centered opponent`);
+    layout(w, `${skin}/${name}/duel`);
+  }
+  app.setup('duel'); app.render();
+  click('[data-act="seal"]'); click('[data-act="skip"]');
+  ok(app.st.r.queue.join(',') === 'bold,you', `${skin}: duel queue excludes absent seats`);
+  click('[data-act="pickSel"][data-arg="A"]'); click('[data-act="pick"]'); click('[data-act="skip"]');
+  click('[data-act="go"][data-arg="market"]'); click('[data-act="buy"]'); click('[data-act="skip"]');
+  ok(Object.keys(app.st.nightRes).join(',') === 'you,bold' && app.st.nightRes.you.short === 0, `${skin}: duel market and settlement use only active seats`);
+
+  for (const [id, phases] of Object.entries(w.SA.dialogue[skin])) {
+    for (const phase of ['morning', 'seal', 'reveal', 'night']) {
+      const lines = phases[phase];
+      ok(new Set(lines).size >= 4 && lines.every((s) => Array.from(s.replace(/\{\w+\}/g, '甲乙丙')).length <= 24), `${skin}/${id}/${phase}: at least four short lines`);
+      const allowed = { morning: ['life', 'weather'], seal: [], reveal: ['mybid'], night: ['life'] };
+      ok(lines.every((s) => Array.from(s.matchAll(/\{(\w+)\}/g), (m) => m[1]).every((k) => allowed[phase].includes(k))), `${skin}/${id}/${phase}: phase-valid public placeholders only`);
+    }
+  }
   ok(errors.length === 0, `${skin} 脚本错误：\n  ` + errors.join('\n  '));
   console.log(`✓ ${skin}: ${SCREENS.length} 个画面 + 点击流程`);
   w.close();

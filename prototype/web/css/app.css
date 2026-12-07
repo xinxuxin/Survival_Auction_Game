@@ -1,5 +1,5 @@
-/* 生存拍卖 · iPhone 竖屏网页样稿。393×852 pt 画布，分区按附录 A 第 2 节：
- * 页首 y59–123，内容 y123–690，底部操作 y690–818，安全区 y59–818。 */
+/* 393 × 852 pt phone mock. Standalone screens keep the original safe-area zones;
+ * the four table phases use the compact supply header and larger action dock below. */
 
 @font-face {
   font-family: 'Fusion Pixel 12';
@@ -57,6 +57,7 @@ img.px { image-rendering: pixelated; image-rendering: crisp-edges; display: inli
 .show-guides .guides { display: block; }
 .guides i { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(255, 0, 140, .55); }
 .guides b { position: absolute; right: 4px; font: 9px/1 var(--sys); color: rgba(255, 0, 140, .8); background: rgba(255,255,255,.7); padding: 1px 2px; }
+#phone:has(.table) .guide-standard, #phone:not(:has(.table)) .guide-table { display: none; }
 .guides .side { position: absolute; top: 59px; bottom: 34px; border-left: 1px dashed rgba(255, 0, 140, .35); }
 
 /* ---------- 皮肤变量 ---------- */
@@ -188,63 +189,93 @@ h3.sec { font-size: .75rem; letter-spacing: .08em; color: var(--ink-soft); margi
 .ledger { margin-top: 14px; padding: 10px 12px; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: .875rem; }
 .ledger .icons { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 
-/* ---------- 每日：预报表 ---------- */
-.fc { padding: 8px 8px 6px; margin-top: 4px; }
-.fc table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.fc th, .fc td { padding: 0; height: 27px; text-align: center; font-size: .9375rem; }
-.fc thead th { font-size: .8125rem; font-weight: 700; height: 28px; }
-.fc thead th img { margin-right: 1px; }
-.fc th.lab { text-align: left; font-weight: 600; font-size: .8125rem; white-space: nowrap; width: 112px; }
-.fc th.lab img { margin-right: 2px; }
-.fc td .need { font-weight: 700; }
-.fc td .gapn { display: inline-flex; align-items: center; margin-left: 4px; color: var(--short); font-weight: 700; font-size: .8125rem; }
-.fc tr.tonight td, .fc tr.tonight th { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.fc .sum { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: .8125rem; padding: 0 2px; }
-.wbtn { display: inline-flex; align-items: center; gap: 2px; cursor: pointer; background: none; border: 0; padding: 0; min-height: 24px; font-weight: 600; font-size: .8125rem; color: var(--ink); }
-.seats { display: flex; align-items: center; gap: 4px; height: 55px; padding: 0 2px; }
-.seats .lab { font-size: .75rem; font-weight: 700; color: var(--ink-soft); width: 30px; line-height: 1.15; }
-.seatchip { display: flex; flex-direction: column; align-items: center; font-size: .6875rem; font-weight: 700; line-height: 1.1; gap: 1px; }
-.seatchip.me .face { outline: 2px solid var(--sel); }
-.seats .arr { color: var(--ink-soft); font-size: 11px; margin-top: -10px; }
-
-/* ---------- 包卡 ---------- */
-.packs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 12px; padding: 2px 2px; }
-.pack {
-  position: relative; height: 101px; padding: 6px 8px 6px 6px; cursor: pointer; text-align: left; border: 0; font: inherit; color: inherit;
-  display: grid; grid-template-columns: 50px 1fr; grid-template-rows: 1fr auto; column-gap: 6px;
-}
-.pack .pic { grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.pack .letter { font-family: var(--pixel); -webkit-font-smoothing: none; font-size: 24px; line-height: 1; }
-.pack .stuff { display: flex; flex-direction: column; gap: 2px; justify-content: center; font-weight: 700; font-variant-numeric: tabular-nums; }
-.pack .stuff span { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
-.pack .res { font-size: .8125rem; font-weight: 600; white-space: nowrap; }
-.pack.sel { box-shadow: 0 -3px 0 0 var(--sel), 0 3px 0 0 var(--sel), -3px 0 0 0 var(--sel), 3px 0 0 0 var(--sel), 0 0 0 5px color-mix(in srgb, var(--sel) 25%, transparent); }
-.pack .cmp { position: absolute; top: -9px; right: 6px; background: var(--sel); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 5px; }
-.pack.taken { cursor: default; }
-.pack.taken > *:not(.stamp) { opacity: .35; }
-.pack[disabled] { cursor: default; }
-.stamp {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; pointer-events: none;
-}
-.stamp .st {
-  display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; background: var(--panel); font-weight: 700; font-size: .8125rem;
-  box-shadow: 0 -2px 0 0 var(--accent-ink), 0 2px 0 0 var(--accent-ink), -2px 0 0 0 var(--accent-ink), 2px 0 0 0 var(--accent-ink); transform: rotate(-4deg);
-}
-.stamp .st.recall { color: var(--ink-soft); }
-.stamp .st.mine { box-shadow: 0 -2px 0 0 var(--sel), 0 2px 0 0 var(--sel), -2px 0 0 0 var(--sel), 2px 0 0 0 var(--sel); }
-.detail { padding: 8px 10px; margin-top: 12px; font-size: .875rem; }
-.detail p { margin: 0 0 4px; }
-.detail .k { font-weight: 700; }
-
 /* ---------- 出价步进器 ---------- */
 .stepper { display: flex; gap: 8px; align-items: stretch; height: 48px; }
 .stepper .sbtn { width: 48px; font-size: 24px; font-weight: 700; border: 0; cursor: pointer; background: var(--panel); color: var(--ink); box-shadow: 0 -2px 0 0 var(--line), 0 2px 0 0 var(--line), -2px 0 0 0 var(--line), 2px 0 0 0 var(--line); margin: 2px; }
 .stepper .sbtn[disabled] { opacity: .35; cursor: not-allowed; }
 .stepper .val { flex: 1; border: 0; cursor: text; background: var(--panel); color: var(--ink); font-weight: 800; font-size: 1.25rem; margin: 2px; font-variant-numeric: tabular-nums;
   box-shadow: 0 -2px 0 0 var(--sel), 0 2px 0 0 var(--sel), -2px 0 0 0 var(--sel), 2px 0 0 0 var(--sel); }
-.stepper .val.empty { color: var(--ink-soft); font-weight: 600; font-size: 1rem; }
-.stepper .pass { width: 92px; flex: none; min-height: 0; font-size: .875rem; }
-.stepper .pass[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+
+/* ---------- Shared auction table (phone points) ---------- */
+.table .hdr { top: 59px; height: 164px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+.table .body { top: 229px; height: 414px; padding: 2px 16px 6px; }
+.table .ftr { top: 648px; height: 170px; }
+.table-top { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.table-top .day, .table-top .day b { font-size: 24px; }
+.phase { background: var(--chip); padding: 3px 5px; font-size: .75rem; white-space: nowrap; }
+.table-top .lamps img { width: 20px; height: 20px; }
+.table-top .ibtn, .supply .ibtn { background: var(--panel); }
+.supply { margin: 0 2px; padding: 0 4px 3px; }
+.supply table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .8125rem; }
+.supply tr { height: 23px; }
+.supply th, .supply td { padding: 0; text-align: center; white-space: nowrap; }
+.supply th:first-child { width: 105px; text-align: left; padding-left: 4px; }
+.supply .ibtn { padding: 0 4px 0 0; }
+.supply img { margin-right: 3px; }
+.supply tbody img { width: 18px; height: 18px; }
+.supply tbody tr:nth-child(2) { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.supply .gapn { color: var(--short); padding: 0 2px; margin-left: 4px; border-bottom: 2px solid currentColor; }
+
+.board {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; grid-template-rows: 44px 100px 44px 100px 44px;
+  gap: 6px 8px; position: relative; font-variant-numeric: tabular-nums;
+}
+.big .board { grid-template-rows: 52px 106px 52px 106px 52px; }
+.npc { margin: 2px; padding: 1px 2px 2px; display: flex; flex-direction: column; align-items: center; align-self: start; font-size: .6875rem; line-height: 1.12; }
+.npc.left-top { grid-area: 1 / 1 / 3 / 2; }
+.npc.left-bottom { grid-area: 4 / 1 / 6 / 2; align-self: end; }
+.npc.right-mid { grid-area: 3 / 3 / 5 / 4; }
+.npc.left-mid { grid-area: 2 / 1 / 5 / 2; align-self: center; }
+.npc.left-bottom .npc-face { order: 1; }
+.npc-face { height: 44px; width: 44px; padding: 0; border: 0; background: var(--chip); display: grid; place-items: center; cursor: pointer; }
+.npc-face:disabled { cursor: default; }
+.npc-face:not(:disabled) .face { box-shadow: inset 0 0 0 2px var(--sel); }
+.npc-name { font-size: .875rem; }
+.npc-name small { color: var(--ink-soft); font-size: .625rem; }
+.npc-stats { display: flex; align-items: center; gap: 4px; }
+.npc-stats img, .npc-bid img { width: 16px; height: 16px; }
+.npc-bid { background: var(--chip); width: 100%; text-align: center; font-weight: 800; min-height: 17px; line-height: 17px; }
+.npc-pick, .npc-shop, .npc-loss { min-height: 14px; white-space: nowrap; }
+.npc-loss { font-weight: 700; }
+.talk-slot { grid-column: 2; display: flex; align-items: center; min-width: 0; padding: 0 5px; }
+.talk-slot.left-top { grid-row: 1; }
+.talk-slot.right-mid, .talk-slot.left-mid { grid-row: 3; }
+.talk-slot.left-bottom { grid-row: 5; }
+.talk-slot.right-mid { justify-content: end; }
+.bubble { position: relative; background: var(--panel); border: 2px solid var(--line); box-shadow: 2px 2px 0 rgba(0,0,0,.2); padding: 2px 6px; font-size: .75rem; line-height: 1.22; }
+.bubble::before { content: ''; position: absolute; width: 6px; height: 10px; top: 50%; transform: translateY(-50%); background: var(--line); }
+.talk-slot:not(.right-mid) .bubble::before { left: -7px; clip-path: polygon(0 40%, 45% 40%, 45% 0, 100% 0, 100% 100%, 45% 100%, 45% 60%, 0 60%); }
+.talk-slot.right-mid .bubble::before { right: -7px; clip-path: polygon(0 0, 55% 0, 55% 40%, 100% 40%, 100% 60%, 55% 60%, 55% 100%, 0 100%); }
+
+.pack-row { grid-column: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pack-row-one { grid-row: 2; }
+.pack-row-two, .two-packs .pack-row-one { grid-row: 4; }
+.table-pack { display: grid; grid-template-rows: 28px auto 19px; align-items: center; min-width: 0; margin: 2px; border: 0; padding: 5px 3px; text-align: center; }
+button.table-pack { cursor: pointer; }
+.table-pack.sel { outline: 3px solid var(--sel); outline-offset: -1px; }
+.pack-head { display: flex; align-items: center; justify-content: center; gap: 3px; }
+.pack-head b { font-size: 1.125rem; }
+.cmp-mark { font-size: .625rem; min-width: 20px; font-weight: 800; }
+.pack-items { display: flex; justify-content: center; gap: 3px; font-size: .6875rem; font-weight: 700; white-space: nowrap; }
+.pack-items img { width: 16px; height: 16px; }
+.pack-note { display: flex; align-items: center; justify-content: center; background: var(--chip); font-size: .6875rem; font-weight: 700; white-space: nowrap; min-height: 17px; }
+.pack-note:empty { visibility: hidden; }
+.table-status { margin: 5px 2px 0; display: grid; gap: 4px; }
+.table-order, .table-summary { min-height: 18px; display: flex; gap: 6px; align-items: center; font-size: .75rem; }
+.table-order { color: var(--ink-soft); }
+.table-order .me { color: var(--ink); font-weight: 800; }
+.table-summary { border-top: 1px dashed var(--line); padding-top: 3px; }
+.comparisons { flex-wrap: wrap; }
+.comparisons > span { white-space: nowrap; }
+.comparisons > span + span { border-left: 1px solid var(--line); padding-left: 6px; }
+.dock-hint { text-align: center; margin: 0; min-height: 18px; font-size: .8125rem; font-weight: 600; color: var(--ink-soft); }
+.bid-panel { padding: 6px 8px; display: grid; gap: 6px; }
+.bid-panel .stepper { height: 58px; }
+.bid-panel .val { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.bid-panel .val b { font: 2rem/1 var(--pixel); }
+.bid-panel .val small { font-size: .75rem; color: var(--ink-soft); }
+.bid-panel .row > :last-child { flex: 1.6; }
+.table .pass[aria-pressed="true"], .table [data-act="mkSel"][aria-pressed="true"], .night-details [aria-pressed="true"] { outline: 2px solid var(--sel); outline-offset: -2px; }
 
 /* 数字键盘 */
 .sheet-back { position: absolute; inset: 0; z-index: 30; background: rgba(10, 16, 24, .35); }
@@ -264,45 +295,14 @@ h3.sec { font-size: .75rem; letter-spacing: .08em; color: var(--ink-soft); margi
 .kp button.fn { font-size: .875rem; background: var(--bg-deep); }
 @keyframes blink { 50% { opacity: 0; } }
 
-/* ---------- 揭晓 ---------- */
-.bids { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; height: 90px; padding-top: 4px; }
+/* Bid tags in the tutorial and the compact night-detail sheet. */
 .bidcol { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: .75rem; font-weight: 700; }
-.bidtag { width: 74px; height: 30px; display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 1rem; font-weight: 800; background: var(--panel); font-variant-numeric: tabular-nums;
-  box-shadow: 0 -2px 0 0 var(--line), 0 2px 0 0 var(--line), -2px 0 0 0 var(--line), 2px 0 0 0 var(--line); }
-.bidtag.zero { color: var(--ink-soft); font-size: .8125rem; }
-.queue { min-height: 52px; padding: 4px 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: .8125rem; }
-.queue .q { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px 2px 2px; background: var(--chip); font-weight: 700; }
-.queue .q.now { background: var(--sel); color: #fff; }
-.queue .q.done { opacity: .5; }
-.queue .q i { font-style: normal; font-family: var(--pixel); -webkit-font-smoothing: none; font-size: 12px; background: var(--ink); color: var(--panel); width: 16px; text-align: center; }
-.queue .tie { width: 100%; font-size: .75rem; color: var(--ink-soft); }
-.mybox { padding: 8px 10px; margin-top: 12px; font-size: .875rem; }
-.mybox p { margin: 0 0 4px; }
-
-/* ---------- 集市 ---------- */
-.mk-rows { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-.mk-row { display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 12px; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
-.mk-row[disabled] { cursor: not-allowed; opacity: .55; }
-.mk-row .nm { flex: 1; font-weight: 700; }
-.mk-row .nm small { display: block; font-weight: 500; color: var(--ink-soft); font-size: .75rem; }
-.mk-row.sel { box-shadow: 0 -3px 0 0 var(--sel), 0 3px 0 0 var(--sel), -3px 0 0 0 var(--sel), 3px 0 0 0 var(--sel); }
-.cmp2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
-.cmp2 .card { padding: 8px 10px; font-size: .875rem; }
-.cmp2 b { display: block; font-size: 1rem; }
-
-/* ---------- 夜结 ---------- */
-.ntab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .875rem; }
-.ntab th, .ntab td { height: 26px; text-align: center; padding: 0 2px; }
-.ntab thead th { font-size: .75rem; color: var(--ink-soft); font-weight: 600; }
-.ntab th.lab { text-align: left; white-space: nowrap; }
-.nrows { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-.nrow { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; min-height: 58px; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; width: calc(100% - 4px); }
-.nrow .who { font-weight: 700; font-size: .875rem; }
-.nrow .who small { font-weight: 500; color: var(--ink-soft); margin-left: 4px; }
-.nrow .line { font-size: .75rem; color: var(--ink-soft); }
-.nrow .loss { text-align: right; font-weight: 800; font-size: .875rem; }
-.nrow .more { grid-column: 1 / 4; font-size: .75rem; border-top: 1px dashed var(--line); padding-top: 4px; }
-.hidev { visibility: hidden; }
+.bidtag { width: 74px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 1rem; font-weight: 800; background: var(--panel); box-shadow: 0 0 0 2px var(--line); }
+.ntab { width: 100%; margin-top: 10px; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .875rem; }
+.ntab th, .ntab td { height: 26px; text-align: center; padding: 0 2px; white-space: nowrap; }
+.ntab thead th { color: var(--ink-soft); }
+.night-details .row { gap: 5px; }
+.night-details .btn { padding: 0 4px; }
 
 /* ---------- 出局、终局 ---------- */
 .scene { height: 150px; display: flex; align-items: flex-end; justify-content: center; gap: 18px; padding-bottom: 10px; margin-top: 6px; overflow: hidden; }
@@ -381,12 +381,11 @@ h3.sec { font-size: .75rem; letter-spacing: .08em; color: var(--ink-soft); margi
 }
 .rm .kp-field .caret { animation: none; }
 .rm .btn, .rm .switch::after { transition: none; }
-.rm .stamp .st { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .a-seal, .a-reveal, .a-queue, .a-pick, .a-recall, .a-nopen, .a-nuse, .a-nlamp, .a-ndisc, .a-nout { animation: fadeIn 100ms linear both; }
 }
 
 @media (max-width: 720px) {
-  #stage { padding: 12px; }
-  #controls { width: 393px; }
+  #stage { padding: 0 0 12px; }
+  #controls { width: 393px; order: 1; }
 }

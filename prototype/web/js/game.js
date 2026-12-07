@@ -40,6 +40,14 @@
     ]
   };
 
+  DAY6.seats = SEAT;
+  /* Alternate day-six fixture for exercising the same table with two seats. */
+  var DUEL = Object.assign({}, DAY6, {
+    seats: ['you', 'bold'],
+    packs: { A: { water: 2, food: 2 }, B: { water: 2, fuel: 2 } },
+    players: { you: DAY6.players.you, bold: Object.assign({}, DAY6.players.bold, { pref: ['B', 'A'] }) }
+  });
+
   function add(a, b) { var o = {}; RES.forEach(function (k) { o[k] = (a[k] || 0) + (b && b[k] || 0); }); return o; }
   function units(p) { return RES.reduce(function (s, k) { return s + (p[k] || 0); }, 0); }
 
@@ -59,19 +67,20 @@
   }
 
   /* 揭晓：出价从高到低，同价按席序；0 不进队 */
-  function pickQueue(bids) {
-    return SEAT.filter(function (id) { return bids[id] > 0; })
-      .sort(function (a, b) { return bids[b] - bids[a] || SEAT.indexOf(a) - SEAT.indexOf(b); });
+  function pickQueue(bids, seats) {
+    return seats.filter(function (id) { return bids[id] > 0; })
+      .sort(function (a, b) { return bids[b] - bids[a] || seats.indexOf(a) - seats.indexOf(b); });
   }
-  function tiesIn(bids) {
+  function tiesIn(bids, seats) {
     var notes = [];
-    var q = pickQueue(bids);
+    var q = pickQueue(bids, seats);
     for (var i = 1; i < q.length; i++) if (bids[q[i]] === bids[q[i - 1]]) notes.push([q[i - 1], q[i], bids[q[i]]]);
     return notes;
   }
 
-  function newRound() {
+  function newRound(table) {
     return {
+      table: table || DAY6,
       bid: null,          // 草稿：null 表示未填
       sealed: false,
       bids: null,         // 揭晓后四人报价
@@ -79,7 +88,7 @@
       cursor: 0,          // 挑包队列走到第几个
       taken: {},          // 包 → {by, paid}
       recalled: [],       // 无人挑而收回的包
-      compare: ['C'],     // 出价页高亮比较的包（最多两只）
+      compare: [table === DUEL ? 'B' : 'C'],     // 出价页高亮比较的包（最多两只）
       pickSel: null,      // 挑包阶段你点选的包
       market: {},         // id → {buy: 'water'|null, reason}
       stage: {}           // 动画进度标记
@@ -89,15 +98,15 @@
   function seal(r, amount) {
     r.sealed = true;
     r.bids = { you: amount };
-    SEAT.forEach(function (id) { if (id !== 'you') r.bids[id] = DAY6.players[id].bid; });
-    r.queue = pickQueue(r.bids);
+    r.table.seats.forEach(function (id) { if (id !== 'you') r.bids[id] = r.table.players[id].bid; });
+    r.queue = pickQueue(r.bids, r.table.seats);
     return r;
   }
-  function available(r) { return Object.keys(DAY6.packs).filter(function (k) { return !r.taken[k]; }); }
+  function available(r) { return Object.keys(r.table.packs).filter(function (k) { return !r.taken[k]; }); }
   function whoseTurn(r) { return r.queue[r.cursor] || null; }
   function botPick(r, id) {
     var avail = available(r);
-    var pk = DAY6.players[id].pref.filter(function (k) { return avail.indexOf(k) >= 0; })[0];
+    var pk = r.table.players[id].pref.filter(function (k) { return avail.indexOf(k) >= 0; })[0];
     r.taken[pk] = { by: id, paid: r.bids[id] };
     r.cursor++;
     return pk;
@@ -112,11 +121,11 @@
   }
   function moneyAfterAuction(r, id) {
     var pk = packOf(r, id);
-    return DAY6.players[id].money - (pk ? r.taken[pk].paid : 0);
+    return r.table.players[id].money - (pk ? r.taken[pk].paid : 0);
   }
   function afterAuction(r, id) {
     var pk = packOf(r, id);
-    return evalPack(DAY6.players[id].stock, pk ? DAY6.packs[pk] : null, DAY6.need, DAY6.needTomorrow);
+    return evalPack(r.table.players[id].stock, pk ? r.table.packs[pk] : null, r.table.need, r.table.needTomorrow);
   }
   /* 集市资格：今晚还缺且余额 ≥ 5 */
   function marketInfo(r, id) {
@@ -134,19 +143,19 @@
   /* 夜里同时结算 */
   function night(r) {
     var out = {};
-    SEAT.forEach(function (id) {
-      var P = DAY6.players[id], pk = packOf(r, id);
+    r.table.seats.forEach(function (id) {
+      var P = r.table.players[id], pk = packOf(r, id);
       var mk = r.market[id] || { buy: null };
-      var have = add(add(P.stock, pk ? DAY6.packs[pk] : null), mk.buy ? (function () { var o = {}; o[mk.buy] = 1; return o; })() : null);
+      var have = add(add(P.stock, pk ? r.table.packs[pk] : null), mk.buy ? (function () { var o = {}; o[mk.buy] = 1; return o; })() : null);
       var rows = {}, short = 0, sat = 0, disc = 0, eff = 0, keep = {};
       RES.forEach(function (k) {
-        var used = Math.min(have[k], DAY6.need[k]);
-        var s = DAY6.need[k] - used;
+        var used = Math.min(have[k], r.table.need[k]);
+        var s = r.table.need[k] - used;
         var left = have[k] - used;
         var d = Math.max(0, left - CAP);
         keep[k] = left - d;
-        rows[k] = { need: DAY6.need[k], have: have[k], used: used, short: s, discard: d, keep: keep[k] };
-        short += s; sat += used; disc += d; eff += Math.min(keep[k], DAY6.needTomorrow[k]);
+        rows[k] = { need: r.table.need[k], have: have[k], used: used, short: s, discard: d, keep: keep[k] };
+        short += s; sat += used; disc += d; eff += Math.min(keep[k], r.table.needTomorrow[k]);
       });
       var paid = pk ? r.taken[pk].paid : 0;
       out[id] = {
@@ -182,7 +191,7 @@
 
   SA.game = {
     RES: RES, SEAT: SEAT, CAP: CAP, SHOP: SHOP,
-    WEATHER: WEATHER, DAY6: DAY6, LATER: LATER,
+    WEATHER: WEATHER, DAY6: DAY6, DUEL: DUEL, LATER: LATER,
     evalPack: evalPack, pickQueue: pickQueue, tiesIn: tiesIn, units: units,
     newRound: newRound, seal: seal, available: available, whoseTurn: whoseTurn,
     botPick: botPick, youPick: youPick, packOf: packOf,
