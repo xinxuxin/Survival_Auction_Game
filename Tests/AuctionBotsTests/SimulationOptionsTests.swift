@@ -11,7 +11,7 @@ import Testing
         let options = try #require(try parse([]))
         #expect(options.games == 10_000 && options.seedStart == 510_000)
         #expect(options.strategies == SimStrategy.allCases)
-        #expect(options.rotation == .survivors && options.jobs == 4 && !options.json)
+        #expect(options.rotation == .survivors && options.jobs == 4 && !options.json && options.exportTrace == nil)
         #expect(try parse(["--help"]) == nil)
     }
 
@@ -49,6 +49,12 @@ import Testing
                 try parse(["--games", games, "--seed-start", "0"])
             }
         }
+    }
+
+    @Test func exportTraceTakesAPath() throws {
+        let options = try #require(try parse(["--export-trace", "out.jsonl", "--seating", "fixed4"]))
+        #expect(options.exportTrace == "out.jsonl" && options.rotation == .fixedFour)
+        #expect(throws: SimulationOptionsError("missing value for --export-trace")) { try parse(["--export-trace"]) }
     }
 
     @Test func badValuesAreRejected() {

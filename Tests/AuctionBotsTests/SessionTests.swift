@@ -243,6 +243,26 @@ import Testing
         }
     }
 
+    /// `Simulation.trace` (the input of design/reference/replay_trace.py) describes the
+    /// same game as `Simulation.run`, day by day.
+    @Test(arguments: [(UInt64(510_000), SimStrategy.adaptive, SeatRotation.survivors), (510_001, .b3, .fixedFour)])
+    func traceRecordsTheSimulatedGame(seed: UInt64, strategy: SimStrategy, rotation: SeatRotation) {
+        let trace = Simulation.trace(seed: seed, strategy: strategy, rotation: rotation)
+        let record = Simulation.run(seed: seed, strategy: strategy, rotation: rotation)
+        #expect(trace.result == GameTrace.Result(endDay: record.endDay, winner: record.winner, allDown: record.allDown,
+                                                 firstElimination: record.firstElimination, duelDays: record.duelDays,
+                                                 decidedBySeat: record.decidedBySeat))
+        #expect(trace.seating == rotation.rawValue && trace.strategy == strategy.rawValue)
+        #expect(trace.weather.count == RuleConfig.standard.lastDay + 1)
+        #expect(trace.days.map(\.day) == Array(1...record.endDay))
+        for day in trace.days {
+            #expect(day.draws.map(\.seat) == day.seatOrder)
+            #expect(day.lots.count == day.seatOrder.count)
+            #expect((0..<4).allSatisfy { (day.bids[$0] != nil) == day.seatOrder.contains($0) })
+            #expect(day.end.map(\.seat) == day.seatOrder.sorted())
+        }
+    }
+
     @Test func metricsFollowThePythonDefinitions() {
         func record(_ end: Int, first: Int, duel: Int = 0, winner: Int = 0, allDown: Bool = false) -> GameRecord {
             GameRecord(endDay: end, winner: winner, allDown: allDown, firstElimination: first,

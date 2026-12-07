@@ -9,6 +9,8 @@ public struct SimulationOptions: Equatable, Sendable {
     public var rotation: SeatRotation = .survivors
     public var jobs: Int
     public var json = false
+    /// `--export-trace FILE`: also write every game as one `GameTrace` JSON line.
+    public var exportTrace: String?
 
     /// Largest `--games` value (10^8 games per strategy, far beyond any useful run). It
     /// keeps every per-strategy count and index sum far from `Int` overflow.
@@ -20,7 +22,7 @@ public struct SimulationOptions: Equatable, Sendable {
 
     public static let usage = """
     Usage: AuctionSim [--games N] [--seed-start S] [--strategy all|adaptive|b0|b1|b3|b5|b8]...
-                      [--seating survivor|fixed4] [--jobs J] [--json]
+                      [--seating survivor|fixed4] [--jobs J] [--json] [--export-trace FILE]
 
     Plays N games per strategy (seeds S..S+N-1) with the strategy in seat 0 against the
     careful, future and gambler computers, and prints the RULES-v2 playability metrics.
@@ -28,6 +30,9 @@ public struct SimulationOptions: Equatable, Sendable {
       --seating survivor   official rule: seat order rotates among survivors (default)
       --seating fixed4     Python reference semantics, for comparison runs only
       --json               print one JSON document instead of the table
+      --export-trace FILE  also write each game as a JSON line (seat ring, weather, packs,
+                           bid randomness, daily bids/market/night, result) for
+                           design/reference/replay_trace.py
     """
 
     /// Parses the arguments after the program name. Returns `nil` for `--help`.
@@ -63,6 +68,7 @@ public struct SimulationOptions: Equatable, Sendable {
                 case let other: throw SimulationOptionsError("unknown seating \(other)")
                 }
             case "--json": options.json = true
+            case "--export-trace": options.exportTrace = try value()
             case "-h", "--help": return nil
             default: throw SimulationOptionsError("unknown argument \(arguments[i])")
             }

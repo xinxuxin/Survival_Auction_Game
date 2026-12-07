@@ -1,8 +1,9 @@
 # Swift port vs Python reference (rules v2, config 52_holdout)
 
 Evidence that the Swift engine and computer players reproduce `design/reference/sim_design.py`.
-The Swift simulator uses its own random generator (xoshiro256**), so game-by-game results
-differ from Python; layers (b) and (c) compare distributions.
+The Swift simulator uses its own random generator (xoshiro256**), so the same seed gives a
+different game in Python; layers (b) and (c) compare distributions, and layer (d) replays
+Swift's games in Python with Swift's random draws injected.
 
 ## (a) Formula level — exact
 
@@ -23,8 +24,9 @@ sampling noise at 10,000 games. Limits: quantiles ≤ 1 day, rates ≤ 1.5 pp, d
 Produced by `python3 -B design/reference/compare_parity.py swift.json noise-dir`.
 
 The script first checks that the Swift report describes the same experiment as the Python
-baseline: seating `fixed4`, config `52_holdout`, first seed 510000, 10,000 games for each of
-the six strategies. Any mismatch is an error (exit 2) before a single metric is compared;
+baseline: rules version 2 and random algorithm `xoshiro256**+splitmix64-streams/1` (the
+engine this parity was established for), seating `fixed4`, config `52_holdout`, first seed
+510000, 10,000 games for each of the six strategies. Any mismatch is an error (exit 2) before a single metric is compared;
 for example the survivor-seating baseline is refused:
 
 ```
@@ -33,8 +35,10 @@ error: design/baseline-v2.json: seating is 'survivors', parity needs 'fixed4' (P
 ```
 
 `python3 -B design/reference/compare_parity.py --self-test` checks this validation
-(baseline-v2.json rejected; a fixed4 header accepted; configID, first seed, game count and
-missing-strategy mismatches each rejected).
+(baseline-v2.json rejected; a fixed4 header accepted; rules version, random algorithm,
+configID, first seed, game count and missing-strategy mismatches each rejected). A new rules
+version or random algorithm needs a new parity run before `RULES_VERSION` /
+`RANDOM_ALGORITHM` in the script are updated.
 
 | strategy | metric | Python | Swift | diff | limit | Python vs Python (other seeds) |
 |---|---|---|---|---|---|---|
@@ -117,3 +121,38 @@ differ by at most 1.6 pp at any length.
 ## (c) Official baseline — `--seating survivor`
 
 See `design/baseline-v2.json` and the README table. All six RULES-v2 playability targets pass.
+
+## (d) Game by game — Swift's random draws injected into the Python reference
+
+Layers (a) and (b) leave a gap: the formulas match case by case and the distributions match,
+but nothing checks that a whole Swift game is the game Python would play with the same
+random inputs. `AuctionSim --export-trace FILE` writes every simulated game as one JSON line
+(`GameTrace`): the random inputs Swift drew (seat ring, weather schedule, each day's packs,
+each computer's gambler roll and ±1 jitter) and what happened (daily seat order, need, bids,
+market purchases, cash/life/stock after the night, the record).
+`design/reference/replay_trace.py` runs the unmodified `sim_design.tuned_match` for each game
+with only its randomness replaced by Swift's draws (`Random`, `tuned_sky`, `tuned_lots`
+injected; `tune_bid`, `emergency`, `dusk` wrapped to record their results) and compares all
+of the above day by day. Python has no survivor seating, so for survivor traces the script
+hands `tuned_match` a seat list that makes its own priority formula produce the RULES-v2
+survivor order, computed from the ring and the deaths of Python's own replay.
+
+```sh
+AuctionSim --games 500 --seed-start 510000 --seating survivor --export-trace survivor.jsonl > /dev/null
+AuctionSim --games 500 --seed-start 510000 --seating fixed4 --export-trace fixed4.jsonl > /dev/null
+python3 -B design/reference/replay_trace.py survivor.jsonl fixed4.jsonl
+python3 -B design/reference/replay_trace.py --self-test survivor.jsonl
+```
+
+Result (rules v2, 2 seatings × 6 strategies × seeds 510000–510499):
+
+```
+survivor.jsonl: seating survivors, strategies adaptive,b0,b1,b3,b5,b8: 3000 games, 44751 days replayed, 0 games with differences, 0 differences
+fixed4.jsonl: seating fixed4, strategies adaptive,b0,b1,b3,b5,b8: 3000 games, 44801 days replayed, 0 games with differences, 0 differences
+total: 6000 games, 0 differences
+```
+
+The comparison is not vacuous: `--self-test` corrupts one computer's jitter and one seat's
+cash and both are reported; replaying the survivor traces as `fixed4` reports differences in
+2,135 of 3,000 games; and a Swift build whose gambler raises at `roll < 0.3` instead of
+`0.25` differs from Python in 333 of 3,000 survivor games.

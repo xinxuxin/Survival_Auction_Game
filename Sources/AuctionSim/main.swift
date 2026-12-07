@@ -60,12 +60,60 @@ struct Report: Codable {
     var command: String
 }
 
+/// Writes every game of every strategy as one `GameTrace` JSON line (strategies in the
+/// given order, seeds ascending).
+func exportTraces(to file: FileHandle, _ options: Options) async {
+    let chunks = max(1, min(options.jobs, options.games))
+    let size = options.games / chunks + (options.games % chunks == 0 ? 0 : 1)
+    for strategy in options.strategies {
+        let lines = await withTaskGroup(of: (Int, Data).self) { group in
+            for chunk in 0..<chunks {
+                let lower = chunk * size
+                let upper = min(options.games, lower + size)
+                if lower >= upper { continue }
+                let seedStart = options.seedStart
+                let rotation = options.rotation
+                group.addTask {
+                    let encoder = JSONEncoder()
+                    encoder.outputFormatting = [.sortedKeys]
+                    var data = Data()
+                    for offset in lower..<upper {
+                        let trace = Simulation.trace(seed: seedStart + UInt64(offset), strategy: strategy, rotation: rotation)
+                        data += try! encoder.encode(trace)
+                        data.append(0x0A)
+                    }
+                    return (chunk, data)
+                }
+            }
+            var parts: [(Int, Data)] = []
+            for await part in group { parts.append(part) }
+            return parts.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+        for data in lines { file.write(data) }
+    }
+}
+
+/// Creates (or truncates) the trace file before any game is played.
+func openTraceFile(_ path: String) -> FileHandle {
+    do {
+        try Data().write(to: URL(fileURLWithPath: path))
+        return try FileHandle(forWritingTo: URL(fileURLWithPath: path))
+    } catch {
+        fail("cannot write \(path): \(error.localizedDescription)")
+    }
+}
+
 let options = parse(Array(CommandLine.arguments.dropFirst()))
+let traceFile = options.exportTrace.map(openTraceFile)
 var results: [(SimStrategy, SimMetrics)] = []
 let clock = ContinuousClock()
 let started = clock.now
 for strategy in options.strategies {
     results.append((strategy, await simulate(strategy, options)))
+}
+if let traceFile {
+    await exportTraces(to: traceFile, options)
+    try traceFile.close()
 }
 let elapsed = clock.now - started
 let checks = Playability.evaluate(Dictionary(uniqueKeysWithValues: results.map { ($0.0, $0.1) }))
