@@ -28,6 +28,7 @@
     <div class="jump">
       <button data-jump="home">首页</button>
       <button data-jump="day">每日·出价</button>
+      <button data-jump="duel">两人对决 · 出价</button>
       <button data-jump="keypad">出价键盘</button>
       <button data-jump="reveal">揭晓·挑包</button>
       <button data-jump="market">集市</button>
@@ -40,7 +41,7 @@
 
     <h2>其他</h2>
     <div><a href="gallery.html">图标总览（含灰阶检查）</a></div>
-    <div class="note" style="margin-top:8px">从首页点「继续」可一路点到夜结：出价（步进器或点数字弹键盘）→ 揭晓逐拍动画（可跳过）→ 挑包 → 集市 → 夜结逐拍动画 → 出局 → 终局。</div>
+    <div class="note" style="margin-top:8px">从首页点「继续」可沿同一张牌桌出价、揭晓、逛集市和结算。点亮起的 NPC 头像可重看最近一句。</div>
     <div class="note" style="margin-top:8px">标题与大号日数用 Fusion Pixel Font 12px（OFL 1.1，见 <a href="fonts/OFL.txt">fonts/OFL.txt</a>），其余用系统字体。</div>
   </aside>
 
@@ -50,8 +51,10 @@
       <div id="screen" class="screen"></div>
       <div class="guides" aria-hidden="true">
         <i style="top:59px"></i><b style="top:61px">安全区 y59</b>
-        <i style="top:123px;border-color:rgba(0,140,255,.45)"></i><b style="top:125px;color:#06c">内容 y123</b>
-        <i style="top:690px;border-color:rgba(0,140,255,.45)"></i><b style="top:676px;color:#06c">操作 y690</b>
+        <i class="guide-standard" style="top:123px;border-color:rgba(0,140,255,.45)"></i><b class="guide-standard" style="top:125px;color:#06c">内容 y123</b>
+        <i class="guide-standard" style="top:690px;border-color:rgba(0,140,255,.45)"></i><b class="guide-standard" style="top:676px;color:#06c">操作 y690</b>
+        <i class="guide-table" style="top:229px"></i><b class="guide-table" style="top:226px">牌桌 y229</b>
+        <i class="guide-table" style="top:648px"></i><b class="guide-table" style="top:638px">操作 y648</b>
         <i style="top:818px"></i><b style="top:804px">安全区 y818</b>
         <span class="side" style="left:16px"></span><span class="side" style="left:377px"></span>
       </div>
@@ -65,6 +68,7 @@
 <script src="js/art.js"></script>
 <script src="js/content.js"></script>
 <script src="js/game.js"></script>
+<script src="js/dialogue.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

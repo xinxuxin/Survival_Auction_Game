@@ -11,6 +11,7 @@
     reduceUser: false, guides: true, big: false,
     r: G.newRound(), fx: null, beats: null, timer: null,
     nightStage: 0, nightOpen: null, nightRes: null,
+    talkActive: {}, talkRecent: {}, talkShown: {},
     tut: 0, tutAns: {}, tutBell: false, tutBuy: false,
     sheet: null, kp: null, toast: null, toastTimer: null, back: null
   };
@@ -39,18 +40,7 @@
     return s ? '缺' + s : '';
   }
   function statusBar() { return '<div class="status"><span>9:41</span><span>●●●● <span class="bat"></span></span></div>'; }
-  function hdrGame(opts) {
-    opts = opts || {};
-    var P = D.players.you;
-    var life = opts.life !== undefined ? opts.life : P.life;
-    var money = opts.money !== undefined ? opts.money : P.money;
-    return '<div class="day"><b>' + (opts.n || D.day) + '</b>' + (opts.word || '') + '</div>' +
-      '<div class="grow"></div>' + lamps(life, 5) +
-      '<div class="cash">' + ic('coin', 1, '', T().money) + '<span class="num">' + money + '</span><small>' + T().unit + '</small></div>' +
-      (opts.btn || '');
-  }
   function weatherName(w) { return T().weather[w]; }
-  function plusText(w) { return w === 'sunny' ? '各 1 份' : rs(w) + ' +1'; }
 
   /* ---------- 画面 ---------- */
   var S = {};
@@ -80,246 +70,221 @@
     };
   };
 
-  /* 预报表：在库 / 今晚需 / 明晚需 */
-  function forecastCard() {
-    var P = D.players.you, need = D.need, nt = D.needTomorrow;
-    var ev = G.evalPack(P.stock, null, need, nt);
-    var head = '<tr><th class="lab"></th>' + RES.map(function (k) { return '<th>' + ic(k, 1, '', '') + rs(k) + '</th>'; }).join('') + '</tr>';
-    var row = function (cls, lab, vals, gaps) {
-      return '<tr class="' + cls + '"><th class="lab">' + lab + '</th>' + RES.map(function (k) {
-        var g = gaps && gaps[k] ? '<span class="gapn">缺' + gaps[k] + '</span>' : '';
-        var aria = T().res[k].full + '，' + lab.replace(/<[^>]+>/g, '') + ' ' + vals[k] + (gaps && gaps[k] ? '，缺 ' + gaps[k] : '');
-        return '<td aria-label="' + esc(aria) + '"><span class="need num">' + vals[k] + '</span>' + g + '</td>';
+  /* The board is shared by all four phases; only the data and the action dock change. */
+  var PHASES = { day: '出价', reveal: '揭晓', market: '集市', night: '夜结' };
+  function tableHeader() {
+    var r = st.r, stage = st.screen, P = D.players.you;
+    var bought = stage === 'night' && r.market.you.buy;
+    var settled = stage === 'night' && st.nightStage >= 2;
+    var ev = stage === 'day' ? G.evalPack(P.stock, null, D.need, D.needTomorrow) : G.afterAuction(r, 'you');
+    var stock = settled ? ev.keep : ev.have;
+    var tonight = Object.assign({}, ev.short);
+    if (bought) tonight[bought]--;
+    var tomorrow = {};
+    RES.forEach(function (k) { tomorrow[k] = Math.max(0, D.needTomorrow[k] - ev.keep[k]); });
+    var money = G.moneyAfterAuction(r, 'you') - (bought ? G.SHOP : 0);
+    var life = settled ? st.nightRes.you.lifeAfter : P.life;
+    function row(label, values, gaps) {
+      return '<tr><th scope="row">' + label + '</th>' + RES.map(function (k) {
+        return '<td><b>' + values[k] + '</b>' + (gaps && gaps[k] ? '<strong class="gapn">缺' + gaps[k] + '</strong>' : '') + '</td>';
       }).join('') + '</tr>';
-    };
-    return '<div class="card riv fc"><table>' +
-      '<thead>' + head + '</thead><tbody>' +
-      row('', '在库', P.stock) +
-      row('tonight', '<button class="wbtn" data-act="go" data-arg="weather">' + ic('w_' + D.today, 1, '', '') + '今晚·' + weatherName(D.today) + '</button>', need, ev.short) +
-      row('', '<button class="wbtn" data-act="go" data-arg="weather">' + ic('w_' + D.tomorrow, 1, '', '') + '明晚·' + weatherName(D.tomorrow) + '</button>', nt) +
-      '</tbody></table>' +
-      '<div class="sum"><span class="short">今晚缺 ' + ev.totalShort + ' 份：' + resList(ev.short) + '</span><span class="muted">不补会熄 ' + ev.totalShort + ' ' + T().lifeUnit + '</span></div></div>';
+    }
+    function weatherLabel(label, w) { return ic('w_' + w, 1, '', '') + label + '·' + weatherName(w); }
+    return '<div class="table-top"><div class="day">第 <b>' + D.day + '</b> 天</div><b class="phase">' + PHASES[stage] + '</b>' +
+      '<span class="grow"></span>' + lamps(life, 5, '', settled && st.fx === 'nuse' ? P.life : undefined) +
+      '<span class="cash">' + ic('coin', 1, '', T().money) + '<b>' + money + '</b></span>' +
+      '<button class="ibtn" data-act="record"' + (st.beats ? ' disabled' : '') + '>记录</button></div>' +
+      '<div class="supply card"><table aria-label="库存、今晚需求和预计明晚缺口"><thead><tr><th scope="col"><button class="ibtn" data-act="go" data-arg="weather"' + (st.beats ? ' disabled' : '') + '>' +
+      ic('deck', 1, '', '') + T().card + ' ›</button></th>' + RES.map(function (k) { return '<th scope="col">' + ic(k, 1, '', '') + rs(k) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      row(settled ? '过夜留存' : '在库', stock) + row(weatherLabel('今晚', D.today), D.need, tonight) +
+      row(weatherLabel('明晚', D.tomorrow), D.needTomorrow, tomorrow) + '</tbody></table></div>';
   }
-  function seatRow() {
-    var t = T();
-    return '<div class="seats"><span class="lab">同价先挑</span>' + G.SEAT.map(function (id, i) {
-      return (i ? '<span class="arr">→</span>' : '') + '<span class="seatchip ' + (id === 'you' ? 'me' : '') + '">' + face(id, 32) + nm(id) + '</span>';
-    }).join('') + '<span class="grow"></span><button class="ibtn box" data-act="go" data-arg="weather">' + ic('deck', 1, '', '') + t.card + '</button></div>';
+
+  /* Speech takes separate grid slots; it never overlays cards, seats or controls. */
+  var TALK_MS = 2500;
+  var TALK_ORDER = ['morning', 'seal', 'reveal', 'night'];
+  var SLOT_ORDER = ['left-top', 'right-mid', 'left-bottom'];
+  function opponents() { return D.seats.filter(function (id) { return id !== 'you'; }); }
+  function npcSlot(i) { return opponents().length === 1 ? 'left-mid' : SLOT_ORDER[i]; }
+  function say(phase) {
+    var ids = opponents(), index = TALK_ORDER.indexOf(phase);
+    if (st.talkShown[phase]) return;
+    st.talkShown[phase] = true;
+    var id = ids[index % ids.length];
+    if (phase === 'night') {
+      id = ids.filter(function (who) { return st.nightRes[who].short > 0; })[0] || id;
+    }
+    if (!id) return;
+    var options = SA.dialogue[st.skin][id][phase];
+    var data = {};
+    if (phase === 'morning') { data.weather = D.today; data.life = D.players[id].life; }
+    if (phase === 'reveal') data.mybid = st.r.bids[id];
+    if (phase === 'night') data.life = Math.max(0, st.nightRes[id].lifeAfter);
+    st.talkRecent[id] = { phase: phase, index: Math.floor(Math.random() * options.length), data: data };
+    showTalk(id);
   }
-  function packOutcome(pk) {
+  function hideTalk(id) {
+    if (!st.talkActive[id]) return;
+    clearTimeout(st.talkActive[id].timer);
+    delete st.talkActive[id];
+  }
+  function clearTalk() { Object.keys(st.talkActive).forEach(hideTalk); }
+  function resetTalk() { clearTalk(); st.talkRecent = {}; st.talkShown = {}; }
+  function showTalk(id) {
+    if (!st.talkRecent[id]) return;
+    hideTalk(id);
+    var active = Object.keys(st.talkActive);
+    if (active.length >= 2) hideTalk(active[0]);
+    var ticket = st.talkActive[id] = {};
+    ticket.timer = setTimeout(function () {
+      if (st.talkActive[id] !== ticket) return;
+      hideTalk(id);
+      syncTalk();
+    }, TALK_MS);
+  }
+  function bubble(id) {
+    if (!st.talkActive[id]) return '';
+    var line = st.talkRecent[id], data = Object.assign({}, line.data);
+    if (data.weather) data.weather = weatherName(data.weather);
+    return '<span class="bubble">' + esc(SA.fmt(SA.dialogue[st.skin][id][line.phase][line.index], data)) + '</span>';
+  }
+  function syncTalk() {
+    scr.querySelectorAll('.talk-slot').forEach(function (el) {
+      el.innerHTML = bubble(el.dataset.speaker);
+    });
+  }
+  function npcCard(id, pos) {
+    var r = st.r, p = D.players[id], stage = st.screen, sg = r.stage;
+    var settled = stage === 'night' && st.nightStage >= 2;
+    var mk = (stage === 'market' || stage === 'night') && r.market[id];
+    var pk = G.packOf(r, id), result = settled && st.nightRes[id];
+    var life = Math.max(0, result ? result.lifeAfter : p.life);
+    var money = G.moneyAfterAuction(r, id) - (mk && mk.buy ? G.SHOP : 0);
+    var revealed = sg.revealed;
+    var bid = revealed ? (r.bids[id] ? '出 ' + r.bids[id] : '放弃') : ic('seal', 1, '', '') + '已封价';
+    return '<article class="npc card ' + pos + '" data-npc="' + id + '">' +
+      '<button class="npc-face" data-act="talk" data-arg="' + id + '" aria-label="重听' + nm(id) + '最近一句"' + (st.talkRecent[id] ? '' : ' disabled') + '>' + face(id, 40, result && result.out) + '</button>' +
+      '<b class="npc-name"><small>' + (D.seats.indexOf(id) + 1) + '</small> ' + nm(id) + '</b>' +
+      '<div class="npc-stats"><span>' + ic('coin', 1, '', T().money) + money + '</span><span>' + ic('life_on', 1, '', T().life) + life + '</span></div>' +
+      '<div class="npc-bid ' + (revealed && st.fx === 'reveal' ? 'a-reveal' : !revealed && st.fx === 'seal' ? 'a-seal' : '') + '">' + bid + '</div>' +
+      '<div class="npc-pick">' + (pk ? '拿 ' + pk : sg.done ? '没拿包' : '—') + '</div>' +
+      '<div class="npc-shop">' + (mk ? (mk.buy ? '买' + rs(mk.buy) + ' 1' : '没买') : '') + '</div>' +
+      '<div class="npc-loss">' + (result ? (result.short ? '<span class="short">体力 −' + result.short + '</span>' : '<span class="ok">体力不扣</span>') : '') + '</div></article>';
+  }
+  function outcome(pk) {
     var ev = G.evalPack(D.players.you.stock, D.packs[pk], D.need, D.needTomorrow);
-    if (ev.totalShort === 0) return { ev: ev, html: '<span class="ok">补齐 ✓</span>' };
-    return { ev: ev, html: '<span class="short">仍' + shortText(ev.short) + '</span>' };
+    return ev.totalShort ? '<span class="short">仍' + shortText(ev.short).replace(/、/g, ' ') + '</span>' : '<span class="ok">今晚补齐</span>';
   }
-  function packCard(pk, o) {
-    o = o || {};
-    var pack = D.packs[pk], n = G.units(pack);
-    var stuff = RES.filter(function (k) { return pack[k]; }).map(function (k) {
-      return '<span>' + ic(k, 1, '', '') + '<span class="res">' + rs(k) + '</span>×' + pack[k] + '</span>';
-    }).join('');
-    var taken = o.taken;
-    var stamp = '';
-    if (taken) {
-      stamp = '<div class="stamp"><span class="st ' + (taken.by === 'you' ? 'mine ' : '') + (o.fx ? 'a-pick' : '') + '">' + face(taken.by, 32) + nm(taken.by) + ' · 付 ' + taken.paid + '</span></div>';
-    } else if (o.recalled) {
-      stamp = '<div class="stamp"><span class="st recall ' + (o.fx ? 'a-recall' : '') + '">' + ic('pack_0', 1, '', '') + T().discardBack + '</span></div>';
-    }
-    var label = T().pack + ' ' + pk + '：' + resList(pack) + (taken ? '，已被' + nm(taken.by) + '拿走' : '');
-    return '<button class="pack card ' + (o.sel ? 'sel ' : '') + (taken || o.recalled ? 'taken ' : '') + '" data-act="' + (o.act || '') + '" data-arg="' + pk + '"' +
-      (o.disabled ? ' disabled' : '') + ' aria-pressed="' + (o.sel ? 'true' : 'false') + '" aria-label="' + esc(label) + '">' +
-      (o.cmp ? '<span class="cmp">' + o.cmp + '</span>' : '') +
-      '<span class="pic"><span class="letter">' + pk + '</span>' + ic('pack_' + Math.min(n, 4), 2, '', '') + '</span>' +
-      '<span class="stuff">' + stuff + '</span>' +
-      '<span style="font-size:.8125rem">' + (o.foot !== undefined ? o.foot : packOutcome(pk).html) + '</span>' +
-      stamp + '</button>';
+  function packCard(pk) {
+    var r = st.r, taken = r.taken[pk], recalled = r.recalled.indexOf(pk) >= 0;
+    var act = st.screen === 'day' ? 'compare' : picking() && !taken ? 'pickSel' : '';
+    var compare = r.compare.indexOf(pk);
+    var selected = act === 'compare' ? compare >= 0 : act === 'pickSel' && r.pickSel === pk;
+    var pack = D.packs[pk];
+    var label = T().pack + ' ' + pk + '：' + resList(pack);
+    var note = taken ? nm(taken.by) + ' · 付' + taken.paid : recalled ? T().discardBack : '';
+    var fx = st.fx === 'pick' && st.lastPick === pk ? 'a-pick' : st.fx === 'recall' && recalled ? 'a-recall' : '';
+    var tag = act ? 'button' : 'div';
+    return '<' + tag + ' class="table-pack card' + (selected ? ' sel' : '') + '"' +
+      (act ? ' data-act="' + act + '" data-arg="' + pk + '" aria-pressed="' + selected + '" aria-label="' + esc(label) + '"' : '') + '>' +
+      '<span class="pack-head"><b class="pxf">' + pk + '</b>' + ic('pack_' + G.units(pack), 1, '', '') +
+      '<span class="cmp-mark">' + (act === 'compare' && selected ? '比' + (compare + 1) : '') + '</span></span>' +
+      '<span class="pack-items">' + RES.filter(function (k) { return pack[k]; }).map(function (k) {
+        return '<span>' + ic(k, 1, '', rs(k)) + '×' + pack[k] + '</span>';
+      }).join('') + '</span><span class="pack-note ' + fx + '">' + note + '</span></' + tag + '>';
   }
-  function compareLines(list, bid) {
-    var P = D.players.you;
-    return list.map(function (pk) {
-      var ev = G.evalPack(P.stock, D.packs[pk], D.need, D.needTomorrow);
-      var left = bid === null || bid === undefined ? null : P.money - bid;
-      var keep = resList(ev.keep);
-      var a = '<p><span class="k">若拿到 ' + pk + '：</span>' + (ev.totalShort ? '<span class="short">今晚仍' + shortText(ev.short) + '</span>' : '<span class="ok">今晚补齐</span>') +
-        ' · 过夜留' + (keep || '无') + '，明晚用得上 ' + ev.tomorrowEff + '</p>';
-      var b = '';
-      if (left !== null && bid > 0) {
-        b = '<p class="muted">拿到后余 <b class="num">' + left + '</b> ' + T().unit;
-        if (ev.totalShort === 1) b += left >= G.SHOP ? ' · 去' + T().market + '补' + resList(ev.short).split(' ')[0] + '后余 ' + (left - G.SHOP) : ' · <span class="short">余额不够集市补</span>';
-        else if (ev.totalShort > 1) b += ' · 集市每晚只能补 1 份';
-        b += '</p>';
-      }
-      return a + b;
-    }).join('');
+  function picking() { return st.screen === 'reveal' && st.r.stage.queue && G.whoseTurn(st.r) === 'you' && !st.beats; }
+  function seatOrder() {
+    var r = st.r, reveal = r.stage.queue, ids = reveal ? r.queue : D.seats;
+    var heading = reveal ? '挑包顺序' : '同价先挑';
+    return '<div class="table-order' + (st.fx === 'queue' ? ' a-queue' : '') + '"><b>' + heading + '</b><span>' +
+      (ids.length ? ids.map(function (id) { return '<span' + (id === 'you' ? ' class="me"' : '') + '>' + nm(id) + '</span>'; }).join(' › ') : '无人出价') +
+      '</span></div>';
   }
-
+  function board(summary, dock) {
+    var ids = opponents(), keys = Object.keys(D.packs);
+    return {
+      cls: 'table' + (st.screen === 'night' ? ' night' : ''),
+      hdr: tableHeader(),
+      body: '<div class="board' + (keys.length <= 2 ? ' two-packs' : '') + '">' + ids.map(function (id, i) {
+        var pos = npcSlot(i);
+        return npcCard(id, pos) + '<div class="talk-slot ' + pos + '" data-speaker="' + id + '" aria-live="polite">' + bubble(id) + '</div>';
+      }).join('') + '<div class="pack-row pack-row-one">' + keys.slice(0, 2).map(packCard).join('') + '</div>' +
+        (keys.length > 2 ? '<div class="pack-row pack-row-two">' + keys.slice(2).map(packCard).join('') + '</div>' : '') +
+        '</div><div class="table-status">' + seatOrder() + summary + '</div>',
+      ftr: dock
+    };
+  }
+  function moneyHint(bid) {
+    var m = D.players.you.money;
+    return bid === null ? '输入 0–' + m + ' 的整数' : bid === 0 ? '出 0：不挑包，余额 ' + m : '出 ' + bid + '：拿包后余 ' + (m - bid);
+  }
   S.day = function () {
-    var r = st.r, P = D.players.you, bid = r.bid;
-    var packs = Object.keys(D.packs).map(function (pk) {
-      var idx = r.compare.indexOf(pk);
-      return packCard(pk, { act: 'compare', sel: idx >= 0, cmp: idx >= 0 ? '比较 ' + (idx + 1) : '' });
-    }).join('');
-    var valid = bid !== null && bid >= 0 && bid <= P.money;
-    var primary = bid === null ? '<button class="btn" disabled>先填出价，或点「放弃出价」</button>' :
-      bid === 0 ? '<button class="btn" data-act="seal">' + T().sealVerb + '：放弃出价 <small>· 余 ' + cash(P.money) + '</small></button>' :
-        '<button class="btn" data-act="seal">' + T().sealVerb + ' ' + bid + ' ' + T().unit + '出价 <small>｜拿包后余 ' + (P.money - bid) + '</small></button>';
-    return {
-      hdr: hdrGame({ word: ' 天', btn: '<button class="ibtn" data-act="record" aria-label="今日记录">记录</button>' }).replace('<b>', '第 <b>'),
-      body: forecastCard() + seatRow() +
-        '<div class="packs">' + packs + '</div>' +
-        '<div class="detail card riv">' + compareLines(r.compare, bid) +
-        '<p class="hint">点包可以比较（最多两个）。顺序由揭晓决定：先封存金额，轮到你时才挑实物。</p></div>',
-      ftr: '<div class="stepper">' +
-        '<button class="sbtn" data-act="step" data-arg="-1" aria-label="减 1"' + (bid === null || bid <= 0 ? ' disabled' : '') + '>−</button>' +
-        '<button class="val ' + (bid === null ? 'empty' : '') + '" data-act="keypad" role="spinbutton" aria-valuemin="0" aria-valuemax="' + P.money + '" aria-valuenow="' + (bid === null ? '' : bid) + '" aria-label="出价，点开数字键盘">' +
-        (bid === null ? '未填 · 点此输入' : bid === 0 ? '0 · 放弃' : bid + ' ' + T().unit) + '</button>' +
-        '<button class="sbtn" data-act="step" data-arg="1" aria-label="加 1"' + (bid !== null && bid >= P.money ? ' disabled' : '') + '>+</button>' +
-        '<button class="btn sec pass" data-act="pass" aria-pressed="' + (bid === 0) + '">放弃出价</button></div>' +
-        (valid || bid === null ? primary : primary)
-    };
+    var bid = st.r.bid, max = D.players.you.money;
+    var comparisons = st.r.compare.map(function (pk) {
+      return '<span><b>' + pk + '</b> ' + outcome(pk) + '</span>';
+    });
+    return board('<div class="table-summary comparisons">' + (comparisons.length ? '<b>若拿到</b>' + comparisons.join('') : '点包比较今晚缺口（最多两个）') + '</div>',
+      '<div class="bid-panel card"><div class="stepper"><button class="sbtn" data-act="step" data-arg="-1" aria-label="减 1"' + (!bid ? ' disabled' : '') + '>−</button>' +
+      '<button class="val" data-act="keypad" aria-label="出价 ' + (bid === null ? '未填' : bid) + '，点开数字键盘"><b>' + (bid === null ? '—' : bid) + '</b><small>点此输入</small></button>' +
+      '<button class="sbtn" data-act="step" data-arg="1" aria-label="加 1"' + (bid === max ? ' disabled' : '') + '>+</button></div>' +
+      '<p class="dock-hint">' + moneyHint(bid) + '</p><div class="row"><button class="btn sec slim pass" data-act="pass" aria-pressed="' + (bid === 0) + '">放弃出价</button>' +
+      '<button class="btn" data-act="seal"' + (bid === null ? ' disabled' : '') + '>封价</button></div></div>');
   };
-
-  /* ---------- 揭晓与挑包 ---------- */
   S.reveal = function () {
-    var r = st.r, sg = r.stage, fx = st.fx;
-    var turn = G.whoseTurn(r);
-    var myTurn = sg.queue && turn === 'you' && !st.beats;
-    var bids = '<div class="bids">' + G.SEAT.map(function (id) {
-      var v = r.bids[id], tag;
-      if (!sg.revealed) tag = '<span class="bidtag ' + (id === 'you' && fx === 'seal' ? 'a-seal' : '') + '">' + ic('seal', 1, '', '已封存') + (id === 'you' ? '' : '🔒') + '</span>';
-      else tag = '<span class="bidtag ' + (v === 0 ? 'zero ' : '') + (fx === 'reveal' ? 'a-reveal' : '') + '">' + (v === 0 ? ic('pass', 1, '', '') + '放弃' : v + ' ' + T().unit) + '</span>';
-      return '<div class="bidcol">' + face(id, 32) + '<span>' + nm(id) + '</span>' + tag + '</div>';
-    }).join('') + '</div>';
-    var queue = '<div class="queue ' + (fx === 'queue' ? 'a-queue' : '') + '">';
-    if (sg.queue) {
-      queue += '<span class="muted" style="font-weight:700">挑包顺序</span>' + r.queue.map(function (id, i) {
-        var cls = i < r.cursor ? 'done' : i === r.cursor ? 'now' : '';
-        return '<span class="q ' + cls + '"><i>' + (i + 1) + '</i>' + nm(id) + ' ' + r.bids[id] + '</span>';
-      }).join('');
-      var ties = G.tiesIn(r.bids);
-      queue += '<span class="tie">' + (ties.length ? ties.map(function (t) { return nm(t[0]) + '和' + nm(t[1]) + '同为 ' + t[2] + '，今日席序' + nm(t[0]) + '在前'; }).join('；') : '没有同价') +
-        (r.bids.you === 0 ? '；你出 0，不进队，只看' : '') + '</span>';
-    } else {
-      queue += '<span class="muted">' + (sg.revealed ? '排出挑包顺序…' : '四张' + T().bidTag + '同时掀开…') + '</span>';
-    }
-    queue += '</div>';
-    var packs = '<div class="packs">' + Object.keys(D.packs).map(function (pk) {
-      var tk = r.taken[pk];
-      var o = { taken: tk, recalled: r.recalled.indexOf(pk) >= 0, fx: (fx === 'pick' && st.lastPick === pk) || (fx === 'recall') };
-      if (myTurn && !tk) { o.act = 'pickSel'; o.sel = r.pickSel === pk; }
-      else o.disabled = true;
-      return packCard(pk, o);
-    }).join('') + '</div>';
-    var P = D.players.you, ev0 = G.evalPack(P.stock, null, D.need, D.needTomorrow);
-    var my = '<div class="mybox card riv"><p><b>你今晚缺：</b><span class="short">' + resList(ev0.short) + '</span>　出价 ' + (r.bids.you ? r.bids.you + ' ' + T().unit : '0（放弃）') + '</p>';
-    var mine = G.packOf(r, 'you');
-    if (mine) {
-      var evm = G.afterAuction(r, 'you'), mm = G.moneyAfterAuction(r, 'you');
-      my += '<p>你拿了 ' + mine + '：' + (evm.totalShort ? '<span class="short">今晚仍' + shortText(evm.short) + '</span>' : '<span class="ok">今晚补齐</span>') + ' · 余 ' + cash(mm) + '</p>';
-    } else if (myTurn && r.pickSel) {
-      var evs = G.evalPack(P.stock, D.packs[r.pickSel], D.need, D.needTomorrow), left = P.money - r.bids.you;
-      my += '<p>选 ' + r.pickSel + '：' + (evs.totalShort ? '<span class="short">今晚仍' + shortText(evs.short) + '</span>' : '<span class="ok">今晚补齐</span>') +
-        ' · 付后余 ' + cash(left) + (evs.totalShort === 1 && left >= G.SHOP ? '，' + T().market + '补齐后余 ' + (left - G.SHOP) : '') + '</p>';
-    } else if (myTurn) {
-      my += '<p class="muted">轮到你了：点一个还没被拿走的' + T().pack + '。</p>';
-    } else if (!sg.done) {
-      my += '<p class="muted">等别人挑…（可以「跳过动画」直接到你）</p>';
-    }
-    if (sg.done) {
-      var mi = G.marketInfo(r, 'you');
-      my += '<p>' + (mi.can ? '还缺 ' + resList(mi.ev.short) + '，可以去' + T().market + '补 1 份（5 ' + T().unit + '）。' : T().market + '会自动跳过：' + mi.reason + (mi.reason === '余额不足' ? '（只有 ' + mi.money + '，要 5）' : '') + '。') + '</p>';
-    }
-    my += '</div>';
-    var ftr;
-    if (myTurn) {
-      ftr = r.pickSel ? '<button class="btn" data-act="pick">按 ' + r.bids.you + ' ' + T().unit + '拿 ' + r.pickSel + ' ' + T().packShort + '<small>（余 ' + (P.money - r.bids.you) + '）</small></button>'
-        : '<button class="btn" disabled>先点一个' + T().pack + '</button>';
+    var r = st.r, sg = r.stage, selected = r.pickSel, mine = G.packOf(r, 'you'), summary, dock;
+    var ties = sg.queue ? G.tiesIn(r.bids, D.seats) : [];
+    var bids = sg.revealed ? '你出 ' + r.bids.you + (r.bids.you === 0 ? '（放弃）' : '') : '你的出价已封存';
+    var tie = ties.length ? ' · 同价看今日席序' : '';
+    if (picking()) {
+      summary = selected ? '若拿到 ' + selected + '：' + outcome(selected) : '轮到你：点一个可选的包';
+      dock = '<button class="btn" data-act="pick"' + (selected ? '' : ' disabled') + '>' + (selected ? '挑这个包 · ' + selected : '先选一个包') + '</button>';
     } else if (sg.done) {
-      var mi2 = G.marketInfo(r, 'you');
-      ftr = mi2.can ? '<button class="btn" data-act="go" data-arg="market">看' + T().market + '</button>'
-        : '<button class="btn" data-act="toNight">继续：夜里结算 <small>（集市自动跳过）</small></button>';
+      var mi = G.marketInfo(r, 'you');
+      summary = (mine ? '你拿了 ' + mine + ' · ' + outcome(mine) : '你没拿包');
+      dock = mi.can ? '<button class="btn" data-act="go" data-arg="market">去' + T().market + '</button>' :
+        '<p class="dock-hint">集市跳过 · ' + mi.reason + '</p><button class="btn" data-act="toNight">继续：夜里结算</button>';
     } else {
-      ftr = '<button class="btn sec" data-act="skip">跳过动画 ⏩ <small>直接到你挑' + T().packShort + '或摘要</small></button>';
+      summary = sg.revealed ? '按揭晓顺序挑包' : '等待同时揭晓';
+      dock = '<button class="btn sec" data-act="skip">跳过动画</button>';
     }
-    return {
-      hdr: hdrGame({ word: '', btn: '<button class="ibtn" data-act="record">记录</button>' }).replace('<b>', '第 <b>').replace('</b>', '</b> 天'),
-      body: bids + queue + packs + my,
-      ftr: ftr
-    };
+    var caption = picking() ? moneyHint(r.bids.you) + tie : bids + tie;
+    return board('<div class="table-summary">' + summary + '</div>', '<p class="dock-hint">' + caption + '</p>' + dock);
   };
-
-  /* ---------- 集市 ---------- */
   S.market = function () {
-    var r = st.r, mi = G.marketInfo(r, 'you'), mine = G.packOf(r, 'you');
-    var sel = st.mkSel;
-    if (!sel || !mi.ev.short[sel]) sel = st.mkSel = RES.filter(function (k) { return mi.ev.short[k]; })[0];
-    var rows = RES.map(function (k) {
-      var sh = mi.ev.short[k];
-      return '<button class="mk-row card ' + (sel === k ? 'sel' : '') + '" data-act="mkSel" data-arg="' + k + '"' + (sh ? '' : ' disabled') + ' aria-pressed="' + (sel === k) + '">' +
-        ic(k, 2, '', '') + '<span class="nm">' + T().res[k].full + '<small>' + (sh ? '今晚还缺 ' + sh : '今晚不缺，不能买') + '</small></span>' +
-        '<span class="tag">' + ic('coin', 1, '', '') + '5</span></button>';
+    var mi = G.marketInfo(st.r, 'you');
+    var eligible = RES.filter(function (k) { return mi.ev.short[k] > 0; });
+    var sel = eligible.indexOf(st.mkSel) >= 0 ? st.mkSel : eligible[0];
+    var rows = eligible.map(function (k) {
+      return '<button class="btn sec slim" data-act="mkSel" data-arg="' + k + '" aria-pressed="' + (sel === k) + '">' + ic(k, 1, '', '') + rs(k) + '</button>';
     }).join('');
-    var afterBuy = {}; RES.forEach(function (k) { afterBuy[k] = mi.ev.short[k] - (k === sel ? 1 : 0); });
-    var buyShort = afterBuy[sel] !== undefined ? mi.ev.totalShort - 1 : mi.ev.totalShort;
-    return {
-      hdr: hdrGame({ money: mi.money, btn: '' }).replace('<b>', '第 <b>').replace('</b>', '</b> 天'),
-      body:
-        '<div style="display:flex;align-items:center;gap:10px;margin-top:4px">' + ic('market', 2, '', '') + '<div><div class="title" style="font-size:24px">' + T().market + '</div><div class="hint">' + T().marketSub + '</div></div></div>' +
-        '<div class="mybox card riv"><p><b>拍卖结账：</b>' + (mine ? '拿到 ' + mine + '（' + resList(D.packs[mine]) + '），付 ' + r.taken[mine].paid + '，余 ' + cash(mi.money) : '没拿包，余 ' + cash(mi.money)) + '</p>' +
-        '<p><b>今晚还缺：</b><span class="short">' + resList(mi.ev.short) + '</span></p></div>' +
-        '<div class="mk-rows">' + rows + '</div>' +
-        '<p class="hint" style="margin:10px 2px 0">每人每晚最多买 1 份，买来今晚直接用掉；不能囤，也不能卖回。5 ' + T().unit + '整可以买，4 不行。</p>' +
-        '<div class="cmp2"><div class="card"><span class="muted">买 1 份' + rs(sel) + '</span><b>' + (buyShort ? '<span class="short">缺 ' + buyShort + '</span>' : '<span class="ok">缺 0</span>') + ' · 余 ' + (mi.money - G.SHOP) + '</b></div>' +
-        '<div class="card"><span class="muted">跳过</span><b><span class="short">缺 ' + mi.ev.totalShort + '</span> · 余 ' + mi.money + '</b><span class="hint">今晚熄 ' + mi.ev.totalShort + ' ' + T().lifeUnit + '</span></div></div>',
-      ftr: '<button class="btn" data-act="buy">花 5 ' + T().unit + '买 1 份' + rs(sel) + '<small>（余 ' + (mi.money - G.SHOP) + '）</small></button>' +
-        '<button class="btn sec slim" data-act="skipMarket">跳过</button>'
-    };
+    return board('<div class="table-summary"><b>' + T().market + '</b> · ' + (mi.can ? '花 5 补今晚的 1 份' : mi.reason) + '</div>',
+      (mi.can ? '<div class="row">' + rows + '</div><p class="dock-hint">买后缺 ' + (mi.ev.totalShort - 1) + ' · 余 ' + (mi.money - G.SHOP) + '；跳过缺 ' + mi.ev.totalShort + '</p>' : '') +
+      '<div class="row"><button class="btn sec slim" data-act="skipMarket">跳过</button>' +
+      (mi.can ? '<button class="btn" data-act="buy" data-arg="' + sel + '">买 1 份' + rs(sel) + ' · 付 5</button>' : '') + '</div>');
   };
-
-  /* ---------- 夜里结算 ---------- */
   S.night = function () {
-    var res = st.nightRes, ns = st.nightStage, fx = st.fx;
-    var me = res.you;
-    var show = ns >= 1, used = ns >= 2, disc = ns >= 3;
-    var head = '<thead><tr><th class="lab"></th><th>要</th><th>手上</th><th>用掉</th><th>缺</th><th>弃置</th><th>留到明天</th></tr></thead>';
-    var rowsH = RES.map(function (k) {
-      var x = me.rows[k];
-      var c = function (v, cls, f) { return '<td class="' + (used ? '' : 'hidev') + ' ' + (cls || '') + ' ' + (f || '') + '">' + v + '</td>'; };
-      return '<tr><th class="lab">' + ic(k, 1, '', '') + rs(k) + '</th><td>' + x.need + '</td><td>' + x.have + '</td>' +
-        c(x.used, '', fx === 'nuse' ? 'a-nuse' : '') + c(x.short ? '<span class="short">' + x.short + '</span>' : '—', '', fx === 'nuse' ? 'a-nuse' : '') +
-        '<td class="' + (disc ? '' : 'hidev') + ' ' + (fx === 'ndisc' ? 'a-ndisc' : '') + '">' + (x.discard ? '<span class="short">弃 ' + x.discard + '</span>' : '—') + '</td>' +
-        '<td class="' + (disc || (used && !hasDiscard()) ? '' : 'hidev') + '">' + x.keep + '</td></tr>';
-    }).join('');
-    var mine = '<div class="card riv ' + (fx === 'nopen' ? 'a-nopen' : '') + '" style="padding:6px 8px;margin-top:2px"><table class="ntab">' + head + '<tbody>' + rowsH + '</tbody></table></div>';
-    var rows = G.SEAT.map(function (id) {
-      var x = res[id], t = T().people[id];
-      var buy = x.market.buy ? T().market + '补' + rs(x.market.buy) : x.market.reason ? '集市自动跳过（' + x.market.reason + '）' : '集市跳过';
-      var lifeNow = used ? x.lifeAfter : x.lifeBefore;
-      var open = st.nightOpen === id;
-      var more = open ? '<div class="more">' + RES.map(function (k) {
-        var y = x.rows[k]; return rs(k) + '：要 ' + y.need + ' 有 ' + y.have + (y.short ? ' <span class="short">缺 ' + y.short + '</span>' : '') + (y.discard ? ' 弃 ' + y.discard : '');
-      }).join('　') + '<br>明晚有效库存 ' + x.tomorrowEff + ' · 余 ' + cash(x.moneyAfter) + '</div>' : '';
-      return '<button class="nrow card ' + (show ? '' : 'hidev') + '" data-act="nightOpen" data-arg="' + id + '" aria-expanded="' + open + '">' + face(id, 40, used && x.out) +
-        '<div><div class="who">' + t.name + (t.trait ? '<small>' + t.trait + '</small>' : '') + '</div>' +
-        '<div class="line">出价 ' + (x.bid || '0') + ' · ' + (x.pack ? '拿 ' + x.pack + '（' + resList(D.packs[x.pack], ' ') + '）' : '没拿包') + ' · ' + buy + '</div>' +
-        '<div>' + lamps(lifeNow, 5, 'small', used && fx === 'nuse' ? x.lifeBefore : undefined) + '</div></div>' +
-        '<div class="loss ' + (used ? '' : 'hidev') + ' ' + (fx === 'nuse' ? 'a-nuse' : '') + '">' + (x.short ? '<span class="short">−' + x.short + '</span>' : '<span class="ok">✓</span>') + '</div>' + more + '</button>';
-    }).join('');
-    var outs = G.SEAT.filter(function (id) { return res[id].out; });
-    var after = '<div class="mybox card ' + (ns >= 4 || (used && !outs.length) ? '' : 'hidev') + ' ' + (fx === 'nout' ? 'a-nout' : '') + '">' +
-      (outs.length ? '<p class="short">今晚' + T().out.verb + '：' + outs.map(nm).join('、') + '</p>' : '<p>今晚没有人' + T().out.verb + '。</p>') +
-      '<p class="hint">' + (me.short ? '你缺 ' + me.short + ' 份，熄了 ' + me.short + ' ' + T().lifeUnit + T().life + '，体力不会恢复。' : '你今晚全部满足。') +
-      (hasDiscard() ? '' : ' 今晚没人超过每类 2 份，无弃置。') + '</p>' +
-      '<button class="link" data-act="record">近三天记录</button></div>';
-    return {
-      cls: 'night',
-      hdr: '<div class="day">第 <b>' + D.day + '</b> 晚</div>' + ic('night', 1, '', '') + ic('w_' + D.today, 1, '', weatherName(D.today)) + '<span class="hint">' + weatherName(D.today) + '</span><div class="grow"></div>' +
-        (st.beats ? '<button class="ibtn box" data-act="skip">跳过动画 ⏩</button>' : '<div class="cash">' + ic('coin', 1, '', '') + '<span class="num">' + me.moneyAfter + '</span></div>'),
-      body: '<h3 class="sec">' + T().nightTitle + ' · 你的三类</h3>' + mine + '<h3 class="sec">四席同时结算（点开看细项）</h3><div class="nrows">' + rows + '</div>' + after,
-      ftr: st.beats ? '<button class="btn" disabled>结算中…</button>' :
-        '<button class="btn" data-act="toOut">次日 → <small>（样稿：快进到第 11 晚）</small></button>'
-    };
+    var me = st.nightRes.you, settled = st.nightStage >= 2;
+    var n = D.seats.length === 2 ? '两' : D.seats.length === 3 ? '三' : '四';
+    return board('<div class="table-summary ' + (st.fx === 'nopen' ? 'a-nopen' : '') + '"><b>' + n + '席同时结算</b> · ' +
+      (settled ? (me.short ? '<span class="short">你扣 ' + me.short + ' 体力</span>' : '<span class="ok">你已补齐</span>') : '核对物资…') + '</div>',
+      st.beats ? '<button class="btn sec" data-act="skip">跳过动画</button>' :
+        '<div class="row"><button class="btn sec slim" data-act="nightDetails">结算明细</button><button class="btn" data-act="toOut">次日 ›</button></div><p class="dock-hint">样稿：次日快进到第 11 晚</p>');
   };
-  function hasDiscard() { var r = st.nightRes; return G.SEAT.some(function (id) { return r[id].discard > 0; }); }
+  function hasDiscard() { return D.seats.some(function (id) { return st.nightRes[id].discard > 0; }); }
+  function nightDetails() {
+    return '<div class="sheet-back" data-act="closeSheet"></div><div class="sheet night-details" role="dialog" aria-label="夜结明细"><h4>' + T().nightTitle + '<button class="ibtn" data-act="closeSheet">收起</button></h4>' +
+      '<div class="row">' + D.seats.map(function (id) {
+        return '<button class="btn sec slim" data-act="nightOpen" data-arg="' + id + '" aria-pressed="' + (id === st.nightOpen) + '">' + nm(id) + '</button>';
+      }).join('') + '</div>' +
+      '<table class="ntab"><thead><tr><th scope="col">物资</th><th scope="col">要</th><th scope="col">有</th><th scope="col">用</th><th scope="col">缺</th><th scope="col">弃</th><th scope="col">留</th></tr></thead><tbody>' +
+      RES.map(function (k) {
+        var x = st.nightRes[st.nightOpen].rows[k];
+        return '<tr><th scope="row">' + ic(k, 1, '', '') + rs(k) + '</th>' + [x.need, x.have, x.used, x.short, x.discard, x.keep].map(function (v, i) {
+          return '<td' + (i === 3 && v ? ' class="short"' : '') + '>' + v + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
 
   /* ---------- 出局三入口 ---------- */
   S.out = function () {
@@ -478,6 +443,7 @@
     return { ok: true, v: v, msg: v === 0 ? '放弃出价 · 余 ' + money : '拿包后余 ' + (money - v) + (money - v < G.SHOP ? ' · 提醒：不够集市 5' : '') };
   }
   function overlay() {
+    if (st.sheet === 'nightDetails') return nightDetails();
     if (st.kp !== null) {
       var vd = kpValidate(st.kp);
       var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
@@ -505,7 +471,7 @@
           (x.you.market ? ' · 集市补' + rs(x.you.market) : '') + (x.you.lost ? ' · <span class="short">熄 ' + x.you.lost + '</span>' : ' · 全部满足') + '</div>';
       }).join('');
       var today = '';
-      if (st.r.sealed && st.nightRes) {
+      if (st.r.sealed && st.nightRes && st.nightStage >= 2) {
         var me = st.nightRes.you;
         today = '<div class="rec"><b>第 6 天</b> ' + ic('w_water', 1, '', '') + weatherName('water') + ' · 你出价 ' + me.bid + ' · ' + (me.pack ? '拿 ' + me.pack + '，付 ' + me.paid : '没拿包') +
           (me.market.buy ? ' · 集市补' + rs(me.market.buy) : '') + (me.short ? ' · <span class="short">熄 ' + me.short + '</span>' : ' · 全部满足') + '</div>';
@@ -536,12 +502,12 @@
     var c = document.getElementById('controls');
     if (!c) return;
     c.querySelectorAll('[data-skin]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.skin === st.skin); });
-    c.querySelectorAll('[data-jump]').forEach(function (b) { b.setAttribute('aria-current', b.dataset.jump === st.screen); });
+    c.querySelectorAll('[data-jump]').forEach(function (b) { b.setAttribute('aria-current', b.dataset.jump === (st.kp !== null ? 'keypad' : st.screen === 'day' && D === G.DUEL ? 'duel' : st.screen)); });
     var rm = c.querySelector('#rm'); if (rm) rm.checked = st.reduceUser;
     var gd = c.querySelector('#gd'); if (gd) gd.checked = st.guides;
     var bg = c.querySelector('#bg'); if (bg) bg.checked = st.big;
     var sys = c.querySelector('#sysrm'); if (sys) sys.textContent = mqReduce.matches ? '系统：已开启减少动态效果' : '系统：未开启';
-    var h = '#skin=' + st.skin + '&screen=' + st.screen + (st.reduceUser ? '&reduce=1' : '');
+    var h = '#skin=' + st.skin + '&screen=' + (st.kp !== null ? 'keypad' : st.screen) + (st.reduceUser ? '&reduce=1' : '') + (D === G.DUEL ? '&duel=1' : '') + (st.big ? '&big=1' : '') + (st.guides ? '' : '&guides=0');
     if (location.hash !== h && history.replaceState) { try { history.replaceState(null, '', h); } catch (e) { /* 某些 file:// 环境不许改地址 */ } }
   }
   function toast(msg) {
@@ -566,7 +532,7 @@
     if (st.beats) st.timer = setTimeout(next, (reduced() ? Math.min(b.ms, 100) + HOLD_REDUCED : b.ms + HOLD));
     else st.timer = setTimeout(function () { st.fx = null; }, b.ms + 30);
   }
-  function stopBeats() { clearTimeout(st.timer); st.beats = null; }
+  function stopBeats() { clearTimeout(st.timer); st.beats = null; st.beatsDone = null; }
   /* 跳过动画：剩下的拍子立刻执行到下一个玩家决策点或摘要 */
   function skip() {
     clearTimeout(st.timer);
@@ -580,8 +546,8 @@
 
   function revealBeats() {
     var r = st.r, bs = [];
-    bs.push({ ms: 100, fx: 'seal', fn: function () { r.stage.sealed = true; } });
-    bs.push({ ms: 200, fx: 'reveal', fn: function () { r.stage.revealed = true; } });
+    bs.push({ ms: 100, fx: 'seal', fn: function () { say('seal'); } });
+    bs.push({ ms: 200, fx: 'reveal', fn: function () { r.stage.revealed = true; say('reveal'); } });
     bs.push({ ms: 150, fx: 'queue', fn: function () { r.stage.queue = true; } });
     return bs.concat(pickBeats());
   }
@@ -598,7 +564,7 @@
       bs.push({
         ms: 120, fx: 'recall', fn: function () {
           r.recalled = G.available(r);
-          G.SEAT.forEach(function (id) { if (id !== 'you') G.botMarket(r, id); });
+          opponents().forEach(function (id) { G.botMarket(r, id); });
           r.stage.done = true;
         }
       });
@@ -609,8 +575,8 @@
     var bs = [{ ms: 120, fx: 'nopen', fn: function () { st.nightStage = 1; } },
       { ms: 320, fx: 'nuse', fn: function () { st.nightStage = 2; } }];
     if (hasDiscard()) bs.push({ ms: 200, fx: 'ndisc', fn: function () { st.nightStage = 3; } });
-    if (G.SEAT.some(function (id) { return st.nightRes[id].out; })) bs.push({ ms: 250, fx: 'nout', fn: function () { st.nightStage = 4; } });
-    bs.push({ ms: 0, fx: null, fn: function () { st.nightStage = 4; } });
+    if (D.seats.some(function (id) { return st.nightRes[id].out; })) bs.push({ ms: 250, fx: 'nout', fn: function () { st.nightStage = 4; } });
+    bs.push({ ms: 0, fx: null, fn: function () { st.nightStage = 4; say('night'); } });
     return bs;
   }
   function startNight() {
@@ -624,15 +590,21 @@
   var A = {
     go: function (arg) {
       if (arg === 'weather' || arg === 'tutorial') st.back = st.screen;
-      if (arg === 'day' && st.r.sealed) st.r = G.newRound();
+      if (!PHASES[arg]) clearTalk();
+      if (arg === 'day' && st.r.sealed) freshRound();
       stopBeats(); st.fx = null; st.screen = arg;
+      if (arg === 'day') say('morning');
     },
-    back: function () { st.screen = st.back && st.back !== st.screen ? st.back : 'home'; st.back = null; },
-    newgame: function () { st.r = G.newRound(); st.screen = 'day'; toast('样稿只有这一局示例：直接从第 6 天开始。'); },
+    back: function () {
+      st.screen = st.back && st.back !== st.screen ? st.back : 'home'; st.back = null;
+      if (st.screen === 'day') say('morning');
+    },
+    newgame: function () { freshRound(); st.screen = 'day'; say('morning'); },
     restart: function () {
       if (window.confirm && !window.__noConfirm && !window.confirm('用新的局 ID 和种子重开？当前回看会关闭。')) return;
-      st.r = G.newRound(); st.screen = 'home'; st.tut = 0;
+      freshRound(); st.screen = 'home'; st.tut = 0;
     },
+    talk: function (id) { showTalk(id); syncTalk(); },
     settings: function () { st.sheet = 'settings'; },
     record: function () { st.sheet = 'record'; },
     closeSheet: function () { st.sheet = null; },
@@ -657,7 +629,7 @@
     kpDone: function () { var v = kpValidate(st.kp); if (v.ok) { st.r.bid = v.v; st.kp = null; } },
     seal: function () {
       var r = st.r;
-      if (r.bid === null) return;
+      if (st.screen !== 'day' || !kpValidate(String(r.bid)).ok || r.sealed) return;
       G.seal(r, r.bid);
       st.screen = 'reveal';
       play(revealBeats());
@@ -666,17 +638,22 @@
     pickSel: function (pk) { st.r.pickSel = pk; },
     pick: function () {
       var r = st.r;
-      if (!r.pickSel || r.taken[r.pickSel]) return;
+      if (!picking() || !D.packs[r.pickSel] || r.taken[r.pickSel]) return;
       G.youPick(r, r.pickSel);
       st.lastPick = r.pickSel; st.fx = 'pick';
       play([{ ms: 160, fx: 'pick', fn: function () {} }].concat(pickBeats()));
     },
     mkSel: function (k) { st.mkSel = k; },
-    buy: function () { st.r.market.you = { buy: st.mkSel, reason: null }; startNight(); },
+    buy: function (k) {
+      var mi = G.marketInfo(st.r, 'you');
+      if (st.screen !== 'market' || !mi.can || RES.indexOf(k) < 0 || !mi.ev.short[k]) return;
+      st.r.market.you = { buy: k, reason: null }; startNight();
+    },
     skipMarket: function () { st.r.market.you = { buy: null, reason: null }; startNight(); },
     toNight: function () { var mi = G.marketInfo(st.r, 'you'); st.r.market.you = { buy: null, reason: mi.reason, auto: true }; startNight(); },
-    nightOpen: function (id) { st.nightOpen = st.nightOpen === id ? null : id; },
-    toOut: function () { st.screen = 'out'; toast('样稿：从第 7 天快进到第 11 晚。'); },
+    nightDetails: function () { st.nightOpen = 'you'; st.sheet = 'nightDetails'; },
+    nightOpen: function (id) { st.nightOpen = id; },
+    toOut: function () { clearTalk(); st.screen = 'out'; },
     tutNext: function () { st.tut = Math.min(5, st.tut + 1); },
     tutPrev: function () { st.tut = Math.max(0, st.tut - 1); },
     tutAns: function (j) { st.tutAns[st.tut] = parseInt(j, 10); },
@@ -688,33 +665,41 @@
   };
 
   /* ---------- 直达某个画面（控制台与截图脚本用） ---------- */
-  function setup(name) {
-    stopBeats(); st.fx = null; st.sheet = null; st.kp = null; st.toast = null;
-    var r = st.r = G.newRound();
+  function freshRound() {
+    resetTalk();
+    st.nightRes = null; st.nightStage = 0; st.mkSel = null;
+    return (st.r = G.newRound(D));
+  }
+  function setup(name, duel) {
+    stopBeats(); st.fx = null; st.sheet = null; st.kp = null; st.toast = null; st.back = null;
+    D = name === 'duel' || duel ? G.DUEL : G.DAY6;
+    if (name === 'duel') name = 'day';
+    var r = freshRound();
     if (name === 'home' || name === 'tutorial' || name === 'out' || name === 'final') { st.screen = name; st.tut = 0; return; }
     if (name === 'weather') { st.back = 'day'; st.screen = 'weather'; return; }
-    r.bid = 6; r.compare = ['C', 'B'];
+    r.bid = D === G.DUEL ? 5 : 6; r.compare = D === G.DUEL ? ['A', 'B'] : ['C', 'B'];
     st.screen = 'day';
-    if (name === 'day') return;
-    if (name === 'keypad') { st.kp = '30'; return; }
-    G.seal(r, 6); st.screen = 'reveal';
+    if (name === 'day' || name === 'keypad') { say('morning'); if (name === 'keypad') st.kp = '30'; return; }
+    st.talkShown.seal = true;
+    if (name !== 'reveal') st.talkShown.reveal = true;
+    G.seal(r, r.bid); st.screen = 'reveal';
     play(revealBeats()); skip();
-    r.pickSel = 'B';
+    r.pickSel = D === G.DUEL ? 'A' : 'B';
     if (name === 'reveal') return;
     A.pick(); skip();
-    st.screen = 'market'; st.mkSel = 'water';
+    st.screen = 'market';
     if (name === 'market') return;
-    A.buy(); skip();
+    A.buy(D === G.DUEL ? 'fuel' : 'water'); skip();
   }
 
   function fromHash() {
     var h = {};
     location.hash.replace(/^#/, '').split('&').forEach(function (kv) { var p = kv.split('='); if (p[0]) h[p[0]] = decodeURIComponent(p[1] || ''); });
     if (h.skin && SA.text[h.skin]) st.skin = h.skin;
-    if (h.reduce === '1') st.reduceUser = true;
-    if (h.guides === '0') st.guides = false;
-    if (h.big === '1') st.big = true;
-    setup(S[h.screen] || h.screen === 'keypad' ? h.screen : 'home');
+    st.reduceUser = h.reduce === '1';
+    st.guides = h.guides !== '0';
+    st.big = h.big === '1';
+    setup(S[h.screen] || h.screen === 'keypad' || h.screen === 'duel' ? h.screen : 'home', h.duel === '1');
     if (h.tut) st.tut = Math.max(0, Math.min(5, parseInt(h.tut, 10) || 0));
   }
 
@@ -727,7 +712,7 @@
       var act = el.dataset.act;
       if (!act || !A[act]) return;
       A[act](el.dataset.arg);
-      render();
+      if (act !== 'talk') render();
     });
     var c = document.getElementById('controls');
     c.addEventListener('click', function (e) {
