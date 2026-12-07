@@ -18,7 +18,8 @@ let package = Package(
         // Tests use Swift Testing (`import Testing`): it ships with the Command Line Tools,
         // XCTest does not.
         .testTarget(name: "AuctionRulesTests", dependencies: ["AuctionRules"]),
-        .testTarget(name: "AuctionBotsTests", dependencies: ["AuctionRules", "AuctionBots"]),
+        // Fixtures are read through #filePath (see GoldenGameTests), not as bundle resources.
+        .testTarget(name: "AuctionBotsTests", dependencies: ["AuctionRules", "AuctionBots"], exclude: ["Fixtures"]),
     ],
     swiftLanguageModes: [.v6]
 )
