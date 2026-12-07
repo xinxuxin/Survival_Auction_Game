@@ -5,9 +5,10 @@
     python3 -B design/reference/compare_parity.py --self-test
 
 Before comparing, the Swift report's header must describe the same experiment as the
-Python baseline (`validation-results.jsonl`): seating `fixed4` (Python seat-order
-semantics), config `52_holdout`, the same first seed, the same number of games per
-strategy and all six strategies. Anything else is an error (exit 2), so for example the
+Python baseline (`validation-results.jsonl`): rules version 2 and random algorithm
+`xoshiro256**+splitmix64-streams/1` (the engine this parity is for), seating `fixed4`
+(Python seat-order semantics), config `52_holdout`, the same first seed, the same number
+of games per strategy and all six strategies. Anything else is an error (exit 2), so for example the
 official survivor-seating baseline (`design/baseline-v2.json`) cannot pass as a parity run.
 `--other-seeds` relaxes only the first-seed check, for the independent-seed robustness run.
 
@@ -33,6 +34,11 @@ STRATEGIES = ("adaptive", "b0", "b1", "b3", "b5", "b8")
 SEATS = ("seat0", "careful", "future", "gambler")
 LABEL = "52_holdout"
 SEATING = "fixed4"
+# The Swift engine this parity was established for (`RuleConfig.currentRulesVersion`,
+# `RandomAlgorithm.current`). A report from another rules version or random algorithm is a
+# different experiment: redo the parity run and update these together with parity-v2.md.
+RULES_VERSION = 2
+RANDOM_ALGORITHM = "xoshiro256**+splitmix64-streams/1"
 
 
 def python_baseline():
@@ -49,6 +55,10 @@ def python_baseline():
 def header_problems(sw, meta, py, other_seeds=False):
     """Reasons why the Swift report `sw` is not comparable with the Python run."""
     problems = []
+    if sw.get("rulesVersion") != RULES_VERSION:
+        problems.append(f"rulesVersion is {sw.get('rulesVersion')!r}, this parity is for rules version {RULES_VERSION}")
+    if sw.get("randomAlgorithm") != RANDOM_ALGORITHM:
+        problems.append(f"randomAlgorithm is {sw.get('randomAlgorithm')!r}, this parity is for {RANDOM_ALGORITHM!r}")
     if sw.get("seating") != SEATING:
         problems.append(f"seating is {sw.get('seating')!r}, parity needs {SEATING!r} (Python seat-order semantics)")
     if sw.get("configID") != LABEL:
@@ -130,6 +140,9 @@ def self_test():
         else:
             failures.append(f"{field} mismatch: expected one {field} problem, got {problems}")
 
+    changed("rulesVersion", lambda d: d.update(rulesVersion=1))
+    changed("randomAlgorithm", lambda d: d.update(randomAlgorithm="xoshiro256**+splitmix64-streams/0"))
+    changed("rulesVersion", lambda d: d.pop("rulesVersion"))
     changed("configID", lambda d: d.update(configID="54_holdout"))
     changed("seedStart", lambda d: d.update(seedStart=610000))
     changed("games", lambda d: d.update(games=2000))
