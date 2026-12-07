@@ -62,7 +62,12 @@ public enum Autopilot {
     /// The bot's private random stream for a day. Derived from the game seed by the table,
     /// never shown to the bot itself.
     static func randomness(state: GameState, seat: Int) -> BidRandomness {
-        var rng = GameRandom.stream(seed: state.setup.seed, purpose: .bot(seat: seat), index: UInt64(state.day))
+        randomness(seed: state.setup.seed, seat: seat, day: state.day)
+    }
+
+    /// Same, from the seed (also used by the simulator's trace export).
+    static func randomness(seed: UInt64, seat: Int, day: Int) -> BidRandomness {
+        var rng = GameRandom.stream(seed: seed, purpose: .bot(seat: seat), index: UInt64(day))
         return BidRandomness.draw(&rng)
     }
 
@@ -70,23 +75,31 @@ public enum Autopilot {
     /// if only humans (or nobody) are pending.
     public static func nextCommand(_ state: GameState) -> Command? {
         for seat in state.pendingSeats {
-            guard let policy = BotPolicy(state.players[seat].controller), let view = state.view(for: seat) else {
-                continue
-            }
-            let action: Action
-            switch state.phase {
-            case .bidding:
-                action = .bid(policy.bid(view, randomness: randomness(state: state, seat: seat)))
-            case .picking:
-                action = .pick(lot: policy.pick(view))
-            case .market:
-                action = policy.market(view).map(Action.buy) ?? .passMarket
-            case .notStarted, .finished:
-                continue
-            }
-            return Command.make(action, by: .seat(seat), on: state)
+            if let command = command(for: seat, in: state) { return command }
         }
         return nil
+    }
+
+    /// What the computer in `seat` would submit now, or `nil` for a human seat or outside
+    /// the input phases. The decision reads only `state.view(for: seat)` plus the bot's own
+    /// random stream.
+    static func command(for seat: Int, in state: GameState) -> Command? {
+        guard state.players.indices.contains(seat), let policy = BotPolicy(state.players[seat].controller),
+              let view = state.view(for: seat) else {
+            return nil
+        }
+        let action: Action
+        switch state.phase {
+        case .bidding:
+            action = .bid(policy.bid(view, randomness: randomness(state: state, seat: seat)))
+        case .picking:
+            action = .pick(lot: policy.pick(view))
+        case .market:
+            action = policy.market(view).map(Action.buy) ?? .passMarket
+        case .notStarted, .finished:
+            return nil
+        }
+        return Command.make(action, by: .seat(seat), on: state)
     }
 
     /// Applies computer commands until a human must act or the game ends. Bids of all

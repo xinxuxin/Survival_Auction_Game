@@ -10,6 +10,10 @@ public struct SimulationOptions: Equatable, Sendable {
     public var jobs: Int
     public var json = false
 
+    /// Largest `--games` value (10^8 games per strategy, far beyond any useful run). It
+    /// keeps every per-strategy count and index sum far from `Int` overflow.
+    public static let maxGames = 100_000_000
+
     public init(jobs: Int) {
         self.jobs = jobs
     }
@@ -20,6 +24,7 @@ public struct SimulationOptions: Equatable, Sendable {
 
     Plays N games per strategy (seeds S..S+N-1) with the strategy in seat 0 against the
     careful, future and gambler computers, and prints the RULES-v2 playability metrics.
+    N is at most 100000000.
       --seating survivor   official rule: seat order rotates among survivors (default)
       --seating fixed4     Python reference semantics, for comparison runs only
       --json               print one JSON document instead of the table
@@ -72,6 +77,7 @@ public struct SimulationOptions: Equatable, Sendable {
         }
         if !chosen.isEmpty { options.strategies = chosen }
         if options.games < 1 { throw SimulationOptionsError("--games must be positive") }
+        if options.games > maxGames { throw SimulationOptionsError("--games must be at most \(maxGames)") }
         // Seeds seedStart ... seedStart + games - 1 must all exist.
         if UInt64(options.games - 1) > UInt64.max - options.seedStart {
             throw SimulationOptionsError("--seed-start \(options.seedStart) + --games \(options.games) runs past the largest seed \(UInt64.max)")

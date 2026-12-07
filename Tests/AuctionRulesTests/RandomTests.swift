@@ -48,17 +48,58 @@ import Testing
         #expect(Set(values).count == 4)
     }
 
-    @Test func cosmeticRandomnessCannotChangeAGame() {
-        // The engine never reads `.cosmetic`; drawing from it between commands changes nothing.
-        var plain = startedGame(seed: 11)
-        var noisy = startedGame(seed: 11)
-        var cosmetic = GameRandom.stream(seed: 11, purpose: .cosmetic)
-        for _ in 0..<30 {
-            _ = cosmetic.next()
-            step(&plain, Script(bid: { s, seat in min(2, s.players[seat].cash) }))
-            step(&noisy, Script(bid: { s, seat in min(2, s.players[seat].cash) }))
+    /// Every stream a game reads (seating, weather, lots, each computer seat, for every
+    /// index up to the last day + 1) and every cosmetic stream an interface may use starts
+    /// with a different number, for several seeds: no purpose shares another's stream.
+    /// (Full review: the old test only drew from a cosmetic copy, which nothing reads.)
+    @Test func everyPurposeHasItsOwnStream() {
+        let codes = [StreamPurpose.seating, .weather, .lots, .cosmetic] + (0..<4).map { StreamPurpose.bot(seat: $0) }
+        #expect(Set(codes.map(\.code)).count == codes.count, "purpose codes must be distinct")
+        let lastIndex = UInt64(RuleConfig.standard.lastDay + 1)
+        for seed: UInt64 in [0, 1, 11, 510_000, .max] {
+            var seen: [UInt64: String] = [:]
+            for purpose in codes {
+                for index in 0...lastIndex {
+                    var rng = GameRandom.stream(seed: seed, purpose: purpose, index: index)
+                    let first = rng.next()
+                    #expect(seen[first] == nil, "seed \(seed): \(purpose)/\(index) repeats \(seen[first] ?? "")")
+                    seen[first] = "\(purpose)/\(index)"
+                }
+            }
+            #expect(seen.count == codes.count * Int(lastIndex + 1))
         }
-        #expect(plain == noisy)
+    }
+
+    /// The same game is played with 0, 1, 7 and 1,000 cosmetic draws (from a new cosmetic
+    /// stream each step) between commands; events and final state must not change. This
+    /// holds because a stream is a pure function of (seed, purpose, index): a shared
+    /// per-seed generator, or a stream derivation that depends on earlier streams or
+    /// draws, fails it.
+    @Test func cosmeticDrawsDoNotChangeTheGame() {
+        func play(cosmeticDraws: Int) -> (GameState, [GameEvent]) {
+            var state = try! Engine.newGame(GameSetup(gameID: 11, seed: 11, controllers: Array(repeating: .human, count: 4)))
+            var events = try! Engine.apply(Command.make(.start, by: .system, on: state), to: &state)
+            var step: UInt64 = 0
+            while let seat = state.pendingSeats.first {
+                var cosmetic = GameRandom.stream(seed: 11, purpose: .cosmetic, index: step)
+                for _ in 0..<cosmeticDraws { _ = cosmetic.next() }
+                step += 1
+                let action: Action
+                switch state.phase {
+                case .bidding: action = .bid(min(Int(step % 4), state.players[seat].cash))
+                case .picking: action = .pick(lot: state.view(for: seat)!.availableLots.last!)
+                default: action = .passMarket
+                }
+                events += try! Engine.apply(Command.make(action, by: .seat(seat), on: state), to: &state)
+            }
+            return (state, events)
+        }
+        let plain = play(cosmeticDraws: 0)
+        #expect(plain.0.phase == .finished)
+        for draws in [1, 7, 1000] {
+            let noisy = play(cosmeticDraws: draws)
+            #expect(noisy.0 == plain.0 && noisy.1 == plain.1, "\(draws) cosmetic draws per step changed the game")
+        }
     }
 }
 

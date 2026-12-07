@@ -39,6 +39,18 @@ import Testing
         #expect(last.seedStart == UInt64.max - 5 && last.games == 6)
     }
 
+    /// Full review (low): `--games` had no upper bound (`Int.max` was accepted).
+    @Test func gamesAreCappedAt10To8() throws {
+        #expect(SimulationOptions.maxGames == 100_000_000)
+        let most = try #require(try parse(["--games", "100000000"]))
+        #expect(most.games == 100_000_000)
+        for games in ["100000001", String(Int.max)] {
+            #expect(throws: SimulationOptionsError("--games must be at most 100000000")) {
+                try parse(["--games", games, "--seed-start", "0"])
+            }
+        }
+    }
+
     @Test func badValuesAreRejected() {
         for arguments in [["--games", "0"], ["--games", "x"], ["--seating", "round"], ["--strategy", "b4"],
                           ["--seed-start", "-1"], ["--jobs"], ["--frobnicate"]] {

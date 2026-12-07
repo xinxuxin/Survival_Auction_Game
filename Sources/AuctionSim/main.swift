@@ -23,7 +23,8 @@ func parse(_ arguments: [String]) -> Options {
 
 func simulate(_ strategy: SimStrategy, _ options: Options) async -> SimMetrics {
     let chunks = max(1, min(options.jobs, options.games))
-    let size = (options.games + chunks - 1) / chunks
+    // Ceiling division without forming `games + chunks - 1`.
+    let size = options.games / chunks + (options.games % chunks == 0 ? 0 : 1)
     let records = await withTaskGroup(of: (Int, [GameRecord]).self) { group in
         for chunk in 0..<chunks {
             let lower = chunk * size

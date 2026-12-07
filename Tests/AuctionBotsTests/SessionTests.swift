@@ -26,7 +26,8 @@ import Testing
 
         #expect(restored.state.today!.bids == sealed)
         #expect(restored.commands == original.commands, "restore must not add or redo computer commands")
-        #expect(restored == original)
+        #expect(restored.state == original.state && restored.events == original.events)
+        #expect(restored.save() == original.save())
 
         // Both continue identically, event for event.
         let a = try original.submit(.bid(3), seat: 0)
@@ -67,6 +68,50 @@ import Testing
         let view = try #require(session.state.view(for: 0))
         #expect(view.availableLots.isEmpty)
         #expect(view.lots == offered, "the original offer stays visible for the replay")
+    }
+
+    /// Full review (low): two sessions restored from one save share the game ID and the
+    /// event count, so before branch IDs a command built on branch A was applied to branch B.
+    /// Seed 1: bidding all cash puts the human first in the pick queue on day 1.
+    @Test func commandFromAnotherBranchOfTheSameSaveIsRejected() throws {
+        var original = try GameSession(setup: .standardTable(gameID: 1, seed: 1))
+        try original.submit(.bid(original.state.players[0].cash), seat: 0)
+        try #require(original.state.phase == .picking && original.waitingFor == [0])
+        let data = try original.saveData()
+        var a = try GameSession.restore(data: data)
+        var b = try GameSession.restore(data: data)
+        #expect(Set([original.branchID, a.branchID, b.branchID]).count == 3, "every restore is a new branch")
+        #expect(a.state.eventCount == b.state.eventCount)
+
+        let pickOnA = a.command(.pick(lot: 0), seat: 0)
+        let untouched = b
+        #expect(throws: SessionError.wrongBranch(expected: b.branchID, got: a.branchID)) { try b.submit(pickOnA) }
+        #expect(throws: SessionError.wrongBranch(expected: b.branchID, got: original.branchID)) {
+            try b.submit(original.command(.pick(lot: 0), seat: 0))
+        }
+        // A command bound to no branch is refused as well: it could come from anywhere.
+        #expect(throws: SessionError.wrongBranch(expected: b.branchID, got: nil)) {
+            try b.submit(Command.make(.pick(lot: 0), by: .seat(0), on: b.state))
+        }
+        #expect(b == untouched)
+
+        // Each branch accepts its own commands, and the two now differ.
+        try a.submit(pickOnA)
+        try b.submit(.pick(lot: 1), seat: 0)
+        #expect(a.events != b.events)
+        // Logged commands carry no branch: the save does not depend on the session.
+        #expect(a.commands.allSatisfy { $0.branchID == nil } && b.commands.allSatisfy { $0.branchID == nil })
+        #expect(try GameSession.restore(data: try a.saveData()).state == a.state)
+    }
+
+    @Test func everyNewGameIsANewBranch() throws {
+        let one = try newSession(seed: 7)
+        let two = try newSession(seed: 7)
+        #expect(one.state == two.state && one.branchID != two.branchID)
+        var three = two
+        #expect(throws: SessionError.wrongBranch(expected: three.branchID, got: one.branchID)) {
+            try three.submit(one.command(.bid(1), seat: 0))
+        }
     }
 
     @Test func humanCannotActForAComputerSeat() throws {
@@ -116,22 +161,72 @@ import Testing
         #expect(replay.state == a.state)
     }
 
+    /// Computers decide from `view(for:)` and their own random stream only. In 24 games
+    /// (three tables, both seatings), at every decision of every computer seat, the hidden
+    /// information is replaced -- every weather card after tomorrow, and while bidding the
+    /// other seats' sealed bids -- in four ways, and the command must not change.
+    /// Mutation check (full review): a bot that reads the weather of the day after tomorrow
+    /// fails this test.
     @Test func computersOnlyUsePublicAndOwnInformation() throws {
-        let session = try GameSession(setup: GameSetup(gameID: 9, seed: 9, controllers: [.careful, .future, .gambler, .adaptive]))
-        // Computers already acted through the whole game; replay the first day's decisions
-        // against states with hidden information altered.
-        var state = try Engine.newGame(session.setup)
-        try Engine.apply(Command.make(.start, by: .system, on: state), to: &state)
-        let honest = Autopilot.nextCommand(state)
+        var decisions = 0
+        var biddingDecisions = 0
+        for game in 0..<24 {
+            let seed = UInt64(900 + game)
+            let setup: GameSetup
+            switch game % 3 {
+            case 0: setup = Simulation.setup(seed: seed, strategy: .adaptive, rotation: .survivors)
+            case 1: setup = GameSetup(gameID: seed, seed: seed, controllers: [.careful, .future, .gambler, .adaptive])
+            default: setup = Simulation.setup(seed: seed, strategy: .b3, rotation: .fixedFour)
+            }
+            var state = try Engine.newGame(setup)
+            try Engine.apply(Command.make(.start, by: .system, on: state), to: &state)
+            var rng = Xoshiro256StarStar(seed: seed)
+            while let next = Autopilot.nextCommand(state) {
+                for seat in state.pendingSeats {
+                    let honest = try #require(Autopilot.command(for: seat, in: state))
+                    for variant in 0..<4 {
+                        let hidden = Self.replacingHiddenInformation(of: seat, in: state, variant: variant, rng: &rng)
+                        #expect(Autopilot.command(for: seat, in: hidden) == honest,
+                                "game \(game) day \(state.day) \(state.phase) seat \(seat) variant \(variant)")
+                    }
+                    decisions += 1
+                    if state.phase == .bidding { biddingDecisions += 1 }
+                }
+                try Engine.apply(next, to: &state)
+            }
+            #expect(state.phase == .finished)
+        }
+        #expect(decisions > 2000 && biddingDecisions > 1000, "\(decisions) decisions, \(biddingDecisions) bids")
+    }
+
+    /// `state` with what `seat` must not know replaced: the weather of every day after
+    /// tomorrow and, while bidding, the other seats' sealed bids (present or not).
+    static func replacingHiddenInformation(of seat: Int, in state: GameState, variant: Int,
+                                           rng: inout Xoshiro256StarStar) -> GameState {
         var altered = state
-        for day in 2..<altered.weather.days.count { altered.weather.days[day] = .clear }  // beyond tomorrow
-        #expect(Autopilot.nextCommand(altered) == honest)
-        // Other seats' sealed bids are not visible to a computer either.
-        var withBid = state
-        try Engine.apply(Command.make(.bid(9), by: .seat(3), on: withBid), to: &withBid)
-        var withOtherBid = state
-        try Engine.apply(Command.make(.bid(0), by: .seat(3), on: withOtherBid), to: &withOtherBid)
-        #expect(Autopilot.nextCommand(withBid)?.action == Autopilot.nextCommand(withOtherBid)?.action)
+        let cards = [Weather.clear] + ResourceKind.allCases.flatMap {
+            [Weather(hazard: $0, hard: false), Weather(hazard: $0, hard: true)]
+        }
+        // `days[d - 1]` is day d: index `day + 1` is the day after tomorrow.
+        for index in (state.day + 1)..<state.weather.days.count {
+            let card = state.weather.days[index]
+            switch variant {
+            case 0: altered.weather.days[index] = .clear
+            case 1: altered.weather.days[index] = Weather(hazard: card.hazard?.next ?? .water, hard: !card.hard)
+            default: altered.weather.days[index] = rng.element(of: cards)
+            }
+        }
+        if state.phase == .bidding, let today = state.today {
+            for other in today.order where other != seat {
+                let cash = state.players[other].cash
+                switch variant {
+                case 0: altered.today!.bids[other] = nil
+                case 1: altered.today!.bids[other] = cash
+                default: altered.today!.bids[other] = rng.uniform(below: 2) == 0 ? nil : rng.uniform(in: 0...cash)
+                }
+            }
+        }
+        return altered
     }
 }
 
@@ -166,11 +261,26 @@ import Testing
         #expect(even.duelMedian == 3.5)
     }
 
-    @Test func uiRandomnessDoesNotChangeASimulatedGame() {
-        let setup = Simulation.setup(seed: 77, strategy: .adaptive, rotation: .survivors)
+    /// A computer-only game stepped command by command, with 0, 1, 7 or 1,000 cosmetic
+    /// draws (from a new cosmetic stream each step) between commands, ends exactly like
+    /// `Simulation.play`: the computers' private streams and the lots stream are not
+    /// shifted by interface randomness. (Full review: the old test drew from a cosmetic
+    /// copy between two identical calls, which could not fail.)
+    @Test(arguments: [SimStrategy.adaptive, .b3])
+    func cosmeticDrawsDoNotChangeASimulatedGame(strategy: SimStrategy) throws {
+        let setup = Simulation.setup(seed: 77, strategy: strategy, rotation: .survivors)
         let plain = Simulation.play(setup)
-        var cosmetic = GameRandom.stream(seed: 77, purpose: .cosmetic)
-        for _ in 0..<1000 { _ = cosmetic.next() }
-        #expect(Simulation.play(setup) == plain)
+        for draws in [0, 1, 7, 1000] {
+            var state = try Engine.newGame(setup)
+            try Engine.apply(Command.make(.start, by: .system, on: state), to: &state)
+            var step: UInt64 = 0
+            while let command = Autopilot.nextCommand(state) {
+                var cosmetic = GameRandom.stream(seed: 77, purpose: .cosmetic, index: step)
+                for _ in 0..<draws { _ = cosmetic.next() }
+                step += 1
+                try Engine.apply(command, to: &state)
+            }
+            #expect(state == plain, "\(draws) cosmetic draws per step changed the game")
+        }
     }
 }

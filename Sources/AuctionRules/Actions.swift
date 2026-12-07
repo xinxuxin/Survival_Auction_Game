@@ -37,17 +37,26 @@ public struct Command: Codable, Equatable, Sendable {
     public var expectedEventCount: Int
     public var actor: Actor
     public var action: Action
+    /// Branch of play the command was built on (`GameSession.branchID`). Two sessions
+    /// restored from the same save share the game ID and the event count, so
+    /// `expectedEventCount` alone cannot tell them apart; `GameSession.submit` refuses a
+    /// command whose branch is not its own (`SessionError.wrongBranch`). The engine does
+    /// not read this field, and sessions log commands without it, so saves and replays
+    /// never contain a branch.
+    public var branchID: UInt64?
 
-    public init(gameID: UInt64, expectedEventCount: Int, actor: Actor, action: Action) {
+    public init(gameID: UInt64, expectedEventCount: Int, actor: Actor, action: Action, branchID: UInt64? = nil) {
         self.gameID = gameID
         self.expectedEventCount = expectedEventCount
         self.actor = actor
         self.action = action
+        self.branchID = branchID
     }
 
-    /// Command against the current state.
-    public static func make(_ action: Action, by actor: Actor, on state: GameState) -> Command {
-        Command(gameID: state.gameID, expectedEventCount: state.eventCount, actor: actor, action: action)
+    /// Command against the current state (`branch`: see `branchID`).
+    public static func make(_ action: Action, by actor: Actor, on state: GameState, branch: UInt64? = nil) -> Command {
+        Command(gameID: state.gameID, expectedEventCount: state.eventCount, actor: actor, action: action,
+                branchID: branch)
     }
 }
 
