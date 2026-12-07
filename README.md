@@ -44,6 +44,21 @@ Every input goes through one entry point: `Engine.apply(_:to:)` takes a `Command
 events, or throws a `RuleError` and leaves the state untouched. Human taps, computer
 players, the simulator and save replays all use it.
 
+What a seat may know is `GameState.view(for:)` (`PlayerView`) plus the events:
+
+- `availableLots` lists the packs that can still be taken (all while bidding, the untaken
+  ones while picking, none afterwards); `lots` keeps the morning offer.
+- `weatherDecks` gives, per weather deck, how many cards and bad cards are still face down,
+  counted from the announced totals and the forecast (days up to tomorrow) only.
+- `nightSettled` reports need, use, shortage and discards per kind, plus the totals.
+- `marketPassed(seat:automatic:)` says why the market skipped a seat (`notShort`,
+  `cannotAfford`, `notShortAndCannotAfford`), or `nil` if the player chose to pass.
+- On an all-down night every seat gets `playerEliminated` (the winner too, rule 5), then
+  `allDownWinner(seat:day:decidedBy:)` names the tie-break winner (rule 6), then `gameEnded`.
+
+Saves (`GameSave`) are JSON with a format number (currently 2). Loading reads that number
+first; any other format is refused with `unsupportedFormat` (no migrations yet).
+
 ## Build, test, simulate
 
 Requires Swift 6 (Xcode 16+ or the Command Line Tools).
@@ -57,7 +72,8 @@ swift run -c release AuctionSim --games 2000 --seed-start 1 --strategy adaptive 
 ```
 
 Simulator options: `--games N`, `--seed-start S`, `--strategy all|adaptive|b0|b1|b3|b5|b8`
-(repeatable), `--seating survivor|fixed4`, `--jobs J`, `--json`.
+(repeatable, each strategy at most once), `--seating survivor|fixed4`, `--jobs J`, `--json`.
+Seeds S..S+N-1 must fit in 64 bits.
 
 Regenerate the bot formula cases used by the parity test (Python 3, no dependencies):
 
