@@ -39,6 +39,24 @@ import Testing
         for bid in bids where bid.seat != 0 { #expect(bid.amount == sealed[bid.seat]) }
     }
 
+    @Test func restoreRejectsTamperedSaveData() throws {
+        var save = try newSession().save()
+        save.state.players[0].cash += 1
+        let data = try save.encoded()
+        #expect(throws: SaveError.replayMismatch("state differs from replay")) {
+            try GameSession.restore(data: data)
+        }
+    }
+
+    @Test func restoreRejectsOldRulesVersion() throws {
+        var save = try newSession().save()
+        let current = RuleConfig.currentRulesVersion
+        save.rulesVersion = current - 1
+        #expect(throws: SaveError.unsupportedRulesVersion(found: current - 1, supported: current)) {
+            try GameSession.restore(save)
+        }
+    }
+
     @Test func restoredComputerBidCannotBeRecomputed() throws {
         let session = try newSession(seed: 203)
         let restored = try GameSession.restore(data: try session.saveData())

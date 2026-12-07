@@ -49,7 +49,10 @@ An app screen holds a `GameSession`. Every new game and every restore starts a n
 (`branchID`); build human commands with `session.command(_:seat:)` (or call
 `submit(_:seat:)`), because `submit(_ command:)` refuses a command from another branch --
 for example one built on another session restored from the same save -- with
-`SessionError.wrongBranch`. The branch is not part of the save.
+`SessionError.wrongBranch`. The branch is not part of the save. `GameSession` is a value
+type: copying it preserves the `branchID`, so diverging copies cannot use that ID to
+reject each other's commands. Keep one live copy in the app; to fork play, restore from
+a save to get a new branch.
 
 What a seat may know is `GameState.view(for:)` (`PlayerView`) plus the events:
 
@@ -89,6 +92,9 @@ Simulator options: `--games N` (at most 100,000,000), `--seed-start S`,
 `--strategy all|adaptive|b0|b1|b3|b5|b8` (repeatable, each strategy at most once),
 `--seating survivor|fixed4`, `--jobs J`, `--json`, `--export-trace FILE` (every game as a
 JSON line for the game-by-game Python replay). Seeds S..S+N-1 must fit in 64 bits.
+`AuctionSim` holds all per-game records for a strategy in memory while computing its
+metrics. `--export-trace` also buffers a strategy's encoded traces before writing them.
+For large runs, split the seed range into smaller batches to limit memory use.
 
 Replay Swift games through the unmodified Python reference with Swift's random draws
 injected (layer (d) of [`design/parity-v2.md`](design/parity-v2.md)):
@@ -120,10 +126,9 @@ strategy against careful, future and gambler.
 | b5 | 10/16/21/24 | 2.22% | 7 | 4.15% / 16.06% / 39.58% / 40.21% | 15.28% |
 | b8 | 8/11/20/23 | 0.00% | 7 | 2.57% / 24.96% / 28.20% / 44.27% | 14.77% |
 
-"Cliff" = nobody out in the first 10 days and the game ends within one day of the first
-elimination. Playability targets from RULES-v2, all met: game length P10 ≤ 12 and P90 ≥ 20;
-cliff < 10%; duel median ≥ 2 days; each computer wins ≥ 15% and the adaptive player ≤ 45%;
-no fixed bid beats the adaptive player (best: bid 3, 4.36%); all-down ≤ 15%.
+"Cliff" = nobody out in the first 10 days and the game ends on the first elimination
+night or the following night. This baseline meets all six
+[playability targets in RULES-v2](design/RULES-v2.zh.md#模拟结果与可玩性目标).
 
 ## Legacy
 
