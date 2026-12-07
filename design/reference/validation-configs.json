@@ -1,0 +1,20 @@
+{
+  "52_holdout": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "duel_fourth": "both_before18"
+  },
+  "54_holdout": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "duel_fourth": "both_early_one_late"
+  }
+}

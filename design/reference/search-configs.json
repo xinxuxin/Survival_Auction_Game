@@ -1,0 +1,535 @@
+{
+  "01_ai_only": {
+    "weather": "bridge"
+  },
+  "02_deck_1_16": {},
+  "03_deck_0_17": {
+    "bad_low": 0,
+    "bad_high": 17
+  },
+  "04_duel_two_large": {
+    "bad_low": 0,
+    "bad_high": 17,
+    "duel_upgrades": 2
+  },
+  "05_duel_3_2": {
+    "bad_low": 0,
+    "bad_high": 17,
+    "duel_lots": 3,
+    "duel_upgrades": 2
+  },
+  "06_duel_3_3": {
+    "bad_low": 0,
+    "bad_high": 17,
+    "duel_lots": 3,
+    "duel_upgrades": 3
+  },
+  "07_duel_3_3_weather": {
+    "bad_low": 0,
+    "bad_high": 17,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true
+  },
+  "08_short_cash": {
+    "bad_low": 0,
+    "bad_high": 17,
+    "duel_lots": 3,
+    "duel_upgrades": 2,
+    "starting_cash": 14
+  },
+  "09_prudent": {
+    "bad_low": 0,
+    "bad_high": 17,
+    "duel_lots": 3,
+    "duel_upgrades": 2,
+    "ai": "prudent"
+  },
+  "10_higher_income": {
+    "bad_low": 0,
+    "bad_high": 17,
+    "duel_lots": 3,
+    "duel_upgrades": 2,
+    "income": 8,
+    "starting_cash": 13
+  },
+  "11_duel_two_weather": {
+    "bad_low": 1,
+    "bad_high": 17,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "starting_cash": 14
+  },
+  "12_shop_six": {
+    "bad_low": 0,
+    "bad_high": 17,
+    "duel_lots": 3,
+    "duel_upgrades": 2,
+    "shop": 6
+  },
+  "13_front_7": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true
+  },
+  "14_front_8": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true
+  },
+  "15_front_6": {
+    "opening_days": 8,
+    "opening_bad": 6,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true
+  },
+  "16_front_7_stock0": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true,
+    "starting_stock": 0
+  },
+  "17_front_7_no_bias": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": false
+  },
+  "18_front_7_duel_two": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_lots": 2,
+    "duel_upgrades": 2,
+    "duel_bias": true
+  },
+  "19_front_7_price4": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true,
+    "duel_shop": 4
+  },
+  "20_front_7_long_calm": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 5,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true
+  },
+  "21_front_8_short_cash": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true,
+    "starting_cash": 13
+  },
+  "22_front_6_short_cash": {
+    "opening_days": 8,
+    "opening_bad": 6,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true,
+    "starting_cash": 10
+  },
+  "23_front_7_low_income": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true,
+    "income": 6,
+    "duel_shop": 4
+  },
+  "24_front_5of6": {
+    "opening_days": 6,
+    "opening_bad": 5,
+    "bad_low": 0,
+    "bad_high": 11,
+    "duel_lots": 3,
+    "duel_upgrades": 3,
+    "duel_bias": true
+  },
+  "25_duel_two_calm": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 5,
+    "duel_upgrades": 2,
+    "duel_bias": true
+  },
+  "26_clear3": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 6,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "closing_clear": 3
+  },
+  "27_clear4": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 5,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "closing_clear": 4
+  },
+  "28_clear2": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 7,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "closing_clear": 2
+  },
+  "29_health6_front8": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 6
+  },
+  "30_health6_short_cash": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 6,
+    "starting_cash": 14
+  },
+  "31_health6_no_stock": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 6,
+    "starting_stock": 0
+  },
+  "32_health6_no_stock_clear3": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 6,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 6,
+    "starting_stock": 0,
+    "closing_clear": 3
+  },
+  "33_clear3_three_lots": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 6,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "closing_clear": 3,
+    "duel_lots": 3
+  },
+  "34_duel_self_pick": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": false,
+    "duel_self_pick": true
+  },
+  "35_clear3_duel_self_pick": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 6,
+    "duel_upgrades": 2,
+    "duel_bias": false,
+    "duel_self_pick": true,
+    "closing_clear": 3
+  },
+  "36_health6_front9of10": {
+    "opening_days": 10,
+    "opening_bad": 9,
+    "bad_low": 0,
+    "bad_high": 7,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 6
+  },
+  "37_health7": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 7,
+    "starting_stock": 0
+  },
+  "38_health7_clear3": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 6,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 7,
+    "starting_stock": 0,
+    "closing_clear": 3
+  },
+  "39_health7_duel_three": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 3,
+    "duel_bias": true,
+    "life": 7,
+    "starting_stock": 0,
+    "duel_lots": 3
+  },
+  "40_health8": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 8,
+    "starting_stock": 0
+  },
+  "41_health8_clear3": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 6,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 8,
+    "starting_stock": 0,
+    "closing_clear": 3
+  },
+  "42_health8_long_front": {
+    "opening_days": 10,
+    "opening_bad": 10,
+    "bad_low": 0,
+    "bad_high": 7,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 8,
+    "starting_stock": 0
+  },
+  "43_health7_front10": {
+    "opening_days": 10,
+    "opening_bad": 10,
+    "bad_low": 0,
+    "bad_high": 7,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 7,
+    "starting_stock": 0
+  },
+  "44_focused": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "hard_shape": "focused"
+  },
+  "45_focused_clear3": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 6,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "hard_shape": "focused",
+    "closing_clear": 3
+  },
+  "46_focused_three": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 3,
+    "duel_bias": true,
+    "hard_shape": "focused",
+    "duel_lots": 3
+  },
+  "47_health7_focused": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 7,
+    "starting_stock": 0,
+    "hard_shape": "focused"
+  },
+  "48_health8_focused": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 8,
+    "starting_stock": 0,
+    "hard_shape": "focused"
+  },
+  "49_four_always": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "duel_fourth": "always"
+  },
+  "50_four_before18": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "duel_fourth": "before18"
+  },
+  "51_four_always_clear3": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 6,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "closing_clear": 3,
+    "duel_fourth": "always"
+  },
+  "52_two_four_before18": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "duel_fourth": "both_before18"
+  },
+  "53_two_four_before18_clear3": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 6,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "closing_clear": 3,
+    "duel_fourth": "both_before18"
+  },
+  "54_two_four_one_late": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "duel_fourth": "both_early_one_late"
+  },
+  "55_two_four_one_late_clear3": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 6,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "closing_clear": 3,
+    "duel_fourth": "both_early_one_late"
+  },
+  "56_two_four_close_shop": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "duel_fourth": "both_no_shop_late"
+  },
+  "57_two_four_one_late_front8": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "duel_fourth": "both_early_one_late"
+  },
+  "58_two_four_one_late_h6": {
+    "opening_days": 8,
+    "opening_bad": 8,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 6,
+    "duel_fourth": "both_early_one_late"
+  },
+  "59_two_four_one_late_h6_front10": {
+    "opening_days": 10,
+    "opening_bad": 9,
+    "bad_low": 0,
+    "bad_high": 7,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "life": 6,
+    "duel_fourth": "both_early_one_late"
+  },
+  "60_two_four_one_late_focused": {
+    "opening_days": 8,
+    "opening_bad": 7,
+    "bad_low": 0,
+    "bad_high": 9,
+    "duel_upgrades": 2,
+    "duel_bias": true,
+    "hard_shape": "focused",
+    "duel_fourth": "both_early_one_late"
+  }
+}
