@@ -1,0 +1,169 @@
+{
+  "command" : "swift run -c release AuctionSim --games 10000 --seed-start 510000 --seating survivor --json",
+  "configID" : "52_holdout",
+  "games" : 10000,
+  "playability" : [
+    {
+      "name" : "game length P10 <= 12 and P90 >= 20",
+      "pass" : true,
+      "target" : "P10 <= 12, P90 >= 20",
+      "value" : "P10 10, P90 20"
+    },
+    {
+      "name" : "cliff rate",
+      "pass" : true,
+      "target" : "< 10%",
+      "value" : "7.14%"
+    },
+    {
+      "name" : "duel median days",
+      "pass" : true,
+      "target" : ">= 2",
+      "value" : "5.0"
+    },
+    {
+      "name" : "each computer wins >= 15%, adaptive <= 45%",
+      "pass" : true,
+      "target" : "careful\/future\/gambler >= 15%, adaptive <= 45%",
+      "value" : "27.34% \/ 18.55% \/ 30.25% \/ 23.86%"
+    },
+    {
+      "name" : "no fixed bid beats adaptive",
+      "pass" : true,
+      "target" : "every fixed bid <= adaptive",
+      "value" : "best b3 4.36% vs adaptive 27.34%"
+    },
+    {
+      "name" : "all-down rate",
+      "pass" : true,
+      "target" : "<= 15%",
+      "value" : "13.89%"
+    }
+  ],
+  "randomAlgorithm" : "xoshiro256**+splitmix64-streams\/1",
+  "rulesVersion" : 2,
+  "seating" : "survivors",
+  "seedStart" : 510000,
+  "strategies" : {
+    "adaptive" : {
+      "allDown" : 1389,
+      "cliff" : 714,
+      "days" : [
+        10,
+        14,
+        20,
+        23
+      ],
+      "duelGames" : 6119,
+      "duelMedian" : 5,
+      "games" : 10000,
+      "seatDecided" : 466,
+      "wins" : [
+        2734,
+        1855,
+        3025,
+        2386
+      ]
+    },
+    "b0" : {
+      "allDown" : 1319,
+      "cliff" : 0,
+      "days" : [
+        10,
+        18,
+        21,
+        24
+      ],
+      "duelGames" : 7696,
+      "duelMedian" : 9,
+      "games" : 10000,
+      "seatDecided" : 501,
+      "wins" : [
+        0,
+        2094,
+        4190,
+        3716
+      ]
+    },
+    "b1" : {
+      "allDown" : 1240,
+      "cliff" : 626,
+      "days" : [
+        10,
+        17,
+        20,
+        24
+      ],
+      "duelGames" : 7058,
+      "duelMedian" : 7,
+      "games" : 10000,
+      "seatDecided" : 431,
+      "wins" : [
+        27,
+        2047,
+        4262,
+        3664
+      ]
+    },
+    "b3" : {
+      "allDown" : 1367,
+      "cliff" : 475,
+      "days" : [
+        10,
+        17,
+        21,
+        24
+      ],
+      "duelGames" : 7019,
+      "duelMedian" : 7,
+      "games" : 10000,
+      "seatDecided" : 447,
+      "wins" : [
+        436,
+        1999,
+        4162,
+        3403
+      ]
+    },
+    "b5" : {
+      "allDown" : 1528,
+      "cliff" : 222,
+      "days" : [
+        10,
+        16,
+        21,
+        24
+      ],
+      "duelGames" : 7024,
+      "duelMedian" : 7,
+      "games" : 10000,
+      "seatDecided" : 513,
+      "wins" : [
+        415,
+        1606,
+        3958,
+        4021
+      ]
+    },
+    "b8" : {
+      "allDown" : 1477,
+      "cliff" : 0,
+      "days" : [
+        8,
+        11,
+        20,
+        23
+      ],
+      "duelGames" : 6539,
+      "duelMedian" : 7,
+      "games" : 10000,
+      "seatDecided" : 533,
+      "wins" : [
+        257,
+        2496,
+        2820,
+        4427
+      ]
+    }
+  }
+}
