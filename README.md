@@ -44,6 +44,12 @@ Every input goes through one entry point: `Engine.apply(_:to:)` takes a `Command
 events, or throws a `RuleError` and leaves the state untouched. Human taps, computer
 players, the simulator and save replays all use it.
 
+An app screen holds a `GameSession`. Every new game and every restore starts a new branch
+(`branchID`); build human commands with `session.command(_:seat:)` (or call
+`submit(_:seat:)`), because `submit(_ command:)` refuses a command from another branch --
+for example one built on another session restored from the same save -- with
+`SessionError.wrongBranch`. The branch is not part of the save.
+
 What a seat may know is `GameState.view(for:)` (`PlayerView`) plus the events:
 
 - `availableLots` lists the packs that can still be taken (all while bidding, the untaken
@@ -59,6 +65,13 @@ What a seat may know is `GameState.view(for:)` (`PlayerView`) plus the events:
 Saves (`GameSave`) are JSON with a format number (currently 2). Loading reads that number
 first; any other format is refused with `unsupportedFormat` (no migrations yet).
 
+`Tests/AuctionBotsTests/GoldenGameTests.swift` pins five fixed-seed games by a hash of their
+event log, and `Tests/AuctionBotsTests/Fixtures/` holds a real format-2 save that must load
+and play on to one of them. A change to the rules, to which random numbers are drawn or in
+what order, or to the save layout must bump `RuleConfig.currentRulesVersion`,
+`RandomAlgorithm.current` or `GameSave.currentFormat` in the same change, and update those
+constants and the fixture (`GOLDEN_WRITE_FIXTURE=1 scripts/test.sh --filter GoldenGameTests`).
+
 ## Build, test, simulate
 
 Requires Swift 6 (Xcode 16+ or the Command Line Tools).
@@ -71,9 +84,19 @@ swift run -c release AuctionSim --seating fixed4      # Python reference semanti
 swift run -c release AuctionSim --games 2000 --seed-start 1 --strategy adaptive --strategy b3 --jobs 8 --json
 ```
 
-Simulator options: `--games N`, `--seed-start S`, `--strategy all|adaptive|b0|b1|b3|b5|b8`
-(repeatable, each strategy at most once), `--seating survivor|fixed4`, `--jobs J`, `--json`.
-Seeds S..S+N-1 must fit in 64 bits.
+Simulator options: `--games N` (at most 100,000,000), `--seed-start S`,
+`--strategy all|adaptive|b0|b1|b3|b5|b8` (repeatable, each strategy at most once),
+`--seating survivor|fixed4`, `--jobs J`, `--json`, `--export-trace FILE` (every game as a
+JSON line for the game-by-game Python replay). Seeds S..S+N-1 must fit in 64 bits.
+
+Replay Swift games through the unmodified Python reference with Swift's random draws
+injected (layer (d) of [`design/parity-v2.md`](design/parity-v2.md)):
+
+```sh
+swift run -c release AuctionSim --games 500 --seating survivor --export-trace survivor.jsonl > /dev/null
+swift run -c release AuctionSim --games 500 --seating fixed4 --export-trace fixed4.jsonl > /dev/null
+python3 -B design/reference/replay_trace.py survivor.jsonl fixed4.jsonl
+```
 
 Regenerate the bot formula cases used by the parity test (Python 3, no dependencies):
 
